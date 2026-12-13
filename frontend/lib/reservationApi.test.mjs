@@ -115,7 +115,9 @@ test("createReservation returns conflict details for 409 responses", async () =>
     { movieId: "movie-001", screeningId: "scr-1820", seatIds: ["C-4"] },
     {
       apiBaseUrl: "http://backend.test",
-      fetchImpl: async () => ({
+      fetchImpl: async (url) => url.endsWith("/session")
+        ? { ok: true, json: async () => ({ csrf_token: "csrf" }) }
+        : ({
         ok: false,
         status: 409,
         json: async () => ({ conflict_seats: ["C-4"] }),
@@ -149,6 +151,7 @@ test("createReservation sends payment method with the order payload", async () =
       apiBaseUrl: "http://backend.test",
       paymentMethod: "qr-pay",
       fetchImpl: async (url, options) => {
+        if (url.endsWith("/session")) return { ok: true, json: async () => ({ csrf_token: "csrf" }) };
         calls.push({ url, options });
         return {
           ok: true,
@@ -166,14 +169,40 @@ test("seat selection and confirmation screens are wired to reservation APIs", ()
   const seatSelectionSource = readFileSync(resolve(appDir, "seats/SeatSelectionClient.jsx"), "utf8");
   const confirmSource = readFileSync(resolve(appDir, "comfirm/ConfirmClient.jsx"), "utf8");
 
-  assert.match(seatSelectionSource, /fetchReservedSeats/);
-  assert.match(seatSelectionSource, /movieTitle: movieDetail\.title/);
-  assert.match(seatSelectionSource, /movieDurationMinutes: movieDetail\.durationMinutes/);
-  assert.match(seatSelectionSource, /screenId: selectedScreening\.screenId/);
-  assert.match(seatSelectionSource, /screeningDate: selectedScreening\.dateId/);
-  assert.match(seatSelectionSource, /createSeatMap\(screeningId, apiReservedSeatIds\)/);
-  assert.match(seatSelectionSource, /countAvailableSeats\(screeningId, apiReservedSeatIds\)/);
+  assert.match(seatSelectionSource, /cinemaApi\(`screenings\//);
+  assert.match(seatSelectionSource, /buildCatalogScreeningDraft\(toScreening\(latest.showing\), latest.movie/);
+  assert.match(seatSelectionSource, /seatLabels: held.map/);
+  assert.doesNotMatch(seatSelectionSource, /createSeatMap|findScreening|movieDetail\.title/);
   assert.match(confirmSource, /createReservation/);
   assert.match(confirmSource, /response\.conflict/);
   assert.match(confirmSource, /409|すでに予約/);
+});
+
+test("reservation response keeps the database receipt for the completion screen", async () => {
+  const receipt = { reservation_id: 101, order_num: "ORD-DB-101", total_price: 2780, movie_title: "DBの作品名", created_at: "2026-09-10T14:00:00+09:00" };
+  const result = await createReservation({ movieId: "db-film", screeningId: "db-show", seatIds: ["A-1"] }, { fetchImpl: async () => ({ ok: true, json: async () => receipt }) });
+  assert.equal(result.pricing.order_num, "ORD-DB-101");
+  assert.equal(result.pricing.total_price, 2780);
+  assert.equal(result.pricing.movie_title, "DBの作品名");
+});
+
+test("guest checkout sends the reviewed discount and distinguishes a new price from a seat conflict", async () => {
+  const result = await createReservation(
+    { movieId: "movie-1", screeningId: "show-1", seatIds: ["A-1"] },
+    {
+      contactEmail: "guest@example.test",
+      couponCode: "HAL500",
+      expectedTotal: 750,
+      fetchImpl: async (url, options) => {
+        if (url.endsWith("/session")) return { ok: false, status: 401, json: async () => ({}) };
+        const body = JSON.parse(options.body);
+        assert.equal(body.user_email, "");
+        assert.equal(body.contact_email, "guest@example.test");
+        assert.equal(body.coupon_code, "HAL500");
+        assert.equal(body.expected_total, 750);
+        return { ok: false, status: 409, json: async () => ({ message: "料金が変わりました。" }) };
+      },
+    },
+  );
+  assert.deepEqual(result, { ok: false, conflict: false, code: undefined, message: "料金が変わりました。" });
 });

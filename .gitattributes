@@ -1,0 +1,4 @@
+scripts/restore-team-database.sh text eol=lf
+
+# The Windows frontend includes tracked CRLF files. Keep whitespace checks on both line endings.
+frontend/** whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

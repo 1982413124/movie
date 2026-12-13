@@ -8,6 +8,7 @@
 *.wmv
 *.flv
 *.webm
+!/frontend/public/images/UI/login/cat-actions/*.webm
 *.m4v
 *.mpg
 *.mpeg
@@ -153,4 +154,6 @@ proxy/
 skills-lock.json
 
 # ローカルDBバックアップ
-/backups/*.sql
+/backups/
+/backend/uploads/
+/backend/test-uploads/
