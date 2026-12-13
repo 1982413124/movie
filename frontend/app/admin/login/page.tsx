@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { cinemaApi } from "@/lib/cinema-api";
-import { useToastError } from "@/lib/use-toast-error";
+import CinemaMark from "../../components/CinemaMark";
 import Icon from "../components/Icon";
 import AdminCat from "../components/AdminCat";
 import { CAT_SUCCESS_DELAY_MS, type CatMood } from "@/lib/login-cat-behavior";
@@ -16,7 +16,6 @@ function LoginForm() {
   const request = useRef<AbortController | null>(null);
   const [phase, setPhase] = useState<CatMood>("idle");
   const [error, setError] = useState("");
-  useToastError(error);
   const reason = search.get("reason");
   const busy = phase === "busy" || phase === "success";
   const success = phase === "success";
@@ -24,7 +23,7 @@ function LoginForm() {
   useEffect(() => {
     if (phase !== "success") return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timer = window.setTimeout(() => { router.replace("/admin/movies"); router.refresh(); }, reduced ? 450 : CAT_SUCCESS_DELAY_MS);
+    const timer = window.setTimeout(() => { router.replace("/admin"); router.refresh(); }, reduced ? 450 : CAT_SUCCESS_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [phase, router]);
 
@@ -43,13 +42,13 @@ function LoginForm() {
   }
   return <main className="cat-login">
     <header className="cat-login-header">
-      <div className="cat-login-brand"><span className="cat-login-mark"><Icon name="film" size={23} /></span><span>HAL CINEMA<small>MANAGEMENT STUDIO</small></span></div>
+      <div className="cat-login-brand"><span className="cat-login-mark"><CinemaMark /></span><span>HAL CINEMA<small>MANAGEMENT STUDIO</small></span></div>
       <span className="cat-login-access"><span /> STAFF ACCESS</span>
     </header>
     <section className={`cat-login-card ${success ? "is-success" : ""}`} aria-labelledby="cat-login-title">
       <AdminCat mood={phase} />
       <div className="cat-login-intro"><span className="cat-login-eyebrow">WELCOME BACK</span><h1 id="cat-login-title">管理者ログイン</h1><p>今日も、いい上映を。</p></div>
-      <form method="post" onSubmit={submit} className="cat-login-form" aria-busy={phase === "busy"}>
+      <form onSubmit={submit} className="cat-login-form" aria-busy={phase === "busy"}>
         {reason && !error && !success && <p className="cat-login-notice" role="status">{reason === "unavailable" ? "サーバーに接続できません。時間をおいて再試行してください。" : "ログインし直してください。"}</p>}
         <label htmlFor="admin-email">メールアドレス</label>
         <input id="admin-email" name="email" type="email" autoComplete="username" placeholder="メールアドレスを入力" required maxLength={255} disabled={busy} spellCheck={false} autoCapitalize="none" />

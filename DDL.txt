@@ -1,4 +1,4 @@
-﻿ALTER DATABASE movie SET timezone TO 'Asia/Tokyo';
+ALTER DATABASE movie SET timezone TO 'Asia/Tokyo';
 
 CREATE TABLE users (
     id SERIAL PRIMARY KEY,

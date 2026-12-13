@@ -1,7 +1,7 @@
-.information { display: grid; gap: 30px; margin: 30px 0 38px; min-width: 0; }
+.information { padding-top:26px; border-top:1px solid var(--line); display: grid; gap: 30px; margin: 30px 0 38px; min-width: 0; }
 .heading { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; font-size: 21px; font-weight: 800; line-height: 1.5; }
 .heading::before { content: ""; width: 4px; height: 23px; flex: none; border-radius: 2px; background: var(--accent); }
-.panel { padding: 24px 28px; border: 1px solid var(--border-soft); border-radius: 12px; background: var(--surface-bg); }
+.panel { padding: 22px 26px; border-radius: var(--panel-radius); box-shadow: var(--bevel); background: var(--surface-muted); }
 .synopsis { margin: 0; color: var(--text-secondary); font-size: 15px; line-height: 2; white-space: pre-line; overflow-wrap: anywhere; }
 .collapsed { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .readMore { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; color: var(--accent); font-size: 14px; font-weight: 700; cursor: pointer; }
@@ -19,7 +19,11 @@
 .officialSite svg { width: 16px; height: 16px; }
 .siteUrl { max-width: 100%; color: var(--text-secondary); font-size: 12px; overflow-wrap: anywhere; }
 .trailer { position: relative; width: 100%; max-width: 880px; aspect-ratio: 16 / 9; border-radius: 12px; background: #171717; }
-.trailer iframe { width: 100%; height: 100%; border: 0; border-radius: inherit; }
+.screen { background: #101518; color: white; width: min(94vw, 90svh, 860px); min-width: min(240px,94vw); margin: auto; padding: 0 12px 4px; border-radius: 12px; }
+.screen::backdrop { background: #040809cc; }
+.screen form { display: flex; justify-content: flex-end; }
+.screen button { min-height:44px; cursor:pointer; }
+.screen aside { width: 100%; }
 .playButton { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; width: 100%; height: 100%; border: 0; border-radius: inherit; overflow: hidden; cursor: pointer; color: white; }
 .trailerPoster { object-fit: contain; }
 .trailerShade { position: absolute; inset: 0; background: linear-gradient(180deg, #00000024, #00000050); }

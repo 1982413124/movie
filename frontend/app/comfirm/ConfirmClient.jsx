@@ -114,7 +114,7 @@ export default function ConfirmClient() {
   }
 
   return (
-    <main className="cinema-container cinema-page text-[var(--text-primary)]">
+    <main className="checkout cinema-container cinema-page text-[var(--text-primary)]">
       <header className="cinema-page-heading"><h1>予約内容の確認・お支払い</h1><p>上映日時・座席・金額を確認して、お支払い方法を選んでください。</p></header>
       <ReservationHoldTimer draft={draft} onReady={setHoldReady} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">

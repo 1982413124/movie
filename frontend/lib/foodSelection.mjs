@@ -220,12 +220,12 @@ export const foodHeroSlides = [
   },
 ];
 
-export function getFoodItemsByCategory(categoryId) {
-  return foodItems.filter((item) => item.categoryIds.includes(categoryId));
+export function getFoodItemsByCategory(categoryId, catalog = foodItems) {
+  return catalog.filter((item) => item.categoryIds.includes(categoryId));
 }
 
-export function updateFoodQuantity(selection, foodId, delta) {
-  const item = foodItems.find((foodItem) => foodItem.id === foodId);
+export function updateFoodQuantity(selection, foodId, delta, catalog = foodItems) {
+  const item = catalog.find((foodItem) => foodItem.id === foodId);
   if (!item || (delta > 0 && item.isAvailable === false)) {
     return selection;
   }
@@ -243,8 +243,8 @@ export function updateFoodQuantity(selection, foodId, delta) {
   return nextSelection;
 }
 
-export function buildFoodOrder(selection) {
-  const items = foodItems
+export function buildFoodOrder(selection, catalog = foodItems) {
+  const items = catalog
     .map((item) => {
       const quantity = selection[item.id] ?? 0;
 
@@ -269,8 +269,8 @@ export function buildFoodOrder(selection) {
   };
 }
 
-export function applyFoodSelectionToDraft(draft, selection) {
-  const order = buildFoodOrder(selection);
+export function applyFoodSelectionToDraft(draft, selection, catalog = foodItems) {
+  const order = buildFoodOrder(selection, catalog);
   const ticketTotalPrice = draft?.ticketTotalPrice ?? draft?.totalPrice ?? 0;
 
   return {

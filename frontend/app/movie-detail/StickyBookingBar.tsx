@@ -14,7 +14,7 @@ export default function StickyBookingBar({ selected, enabled, busy, error, onPro
             <div key={selected.id} className={styles.selectedSummary}>
               <CheckCircleIcon aria-hidden="true" />
               <div><span className={styles.summaryCaption}>選択中の上映回</span>
-                <p><span>{formatCinemaDate(selected.dateId)}</span><strong>{selected.startTime} ～ {selected.endDayOffset ? "翌" : ""}{selected.endTime}</strong><span>SCREEN {selected.screenId.replace("screen-", "")}</span></p>
+                <p><span>{formatCinemaDate(selected.dateId)}</span><strong>{selected.startTime} ～ {selected.endDayOffset ? "翌" : ""}{selected.endTime}</strong><span>{selected.screenName}</span></p>
               </div>
             </div>
           ) : <div><span className={styles.summaryCaption}>次のステップ：座席選択</span><p className={styles.noSelection}>上映回を選択してください</p></div>}

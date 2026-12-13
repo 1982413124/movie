@@ -2,23 +2,9 @@
 
 ## 起動
 
-Docker Desktopを起動し、Windowsのプロジェクト直下（`C:\Users\sm787\GitHub-Projects\movie`）で実行します。
+[初回準備](../README.md)を済ませ、Windows の `movie` 直下で `npm run dev` を実行します。管理者は [管理ログイン](http://127.0.0.1:3000/admin/login) を直接開いてください。一般画面に管理者へのリンクはありません。
 
-```powershell
-docker compose --profile frontend up -d --build
-```
-
-管理者は [http://localhost:3001/admin/login](http://localhost:3001/admin/login) を直接開きます。一般画面に管理者へのリンクはありません。ホストでNext.jsを動かす場合はfrontendで npm run dev を実行し、API_INTERNAL_URLをFlaskのアドレスに合わせます。
-
-DockerのNext.js生成キャッシュは専用のfrontend_nextボリュームに置きます。Windows側のビルド出力と共有しないため、両環境の型生成が干渉しません。
-
-DB移行はバックエンドコンテナの起動時に自動実行されます。手動で再実行する場合も、プロジェクト直下で次のコマンドを使います。
-
-```powershell
-docker compose exec backend python manage.py migrate
-```
-
-このコマンドは `backend/manage.py` をコンテナ内のPythonで実行します。プロジェクト直下に `manage.py` はないため、Windowsで `python manage.py migrate` だけを実行するとファイルが見つからず失敗します。成功時は `Admin schema migration applied. Existing records preserved.` と表示されます。
+初回とマイグレーション定義の変更時にローカルDBへ自動適用します。起動後、別の PowerShell で `npm run manage -- check-db` を実行すると、スキーマの適用状況と画像参照を確認できます。明示的な再適用には `npm run manage -- migrate` を使います。
 
 既存行を残して管理者用カラム・テーブルを追加し、従来の商品12件・券種4件のうち不足分だけを一度取り込みます。既存の価格は上書きしません。既存movie-001の空の画像パスには従来使用していた画像を引き継ぎます。上映日・公開日・あらすじは推測して補完しません。
 
@@ -27,7 +13,7 @@ docker compose exec backend python manage.py migrate
 - メール: admin@halcinema.example
 - 表示名: HAL CINEMA管理者
 
-指定されたアカウントを準備します。パスワードは次のスクリプトでローカル入力してください。スクリプトは先にDB移行を実行し、成功してからパスワード入力へ進みます。入力中の文字は表示されません。
+指定されたアカウントを準備します。パスワードは次のスクリプトでローカル入力してください。起動中のローカルDBを確認してからパスワード入力へ進みます。入力中の文字は表示されません。
 
 ```powershell
 .\scripts\Set-AdminPassword.ps1
@@ -36,10 +22,42 @@ docker compose exec backend python manage.py migrate
 12文字以上を2回入力します。パスワードはハッシュで保存し、以前の管理者セッションは失効します。作成・再設定の共通コマンドは次のとおりです。
 
 ```powershell
-docker compose exec backend python manage.py admin --email 'admin@halcinema.example' --name 'HAL CINEMA管理者'
+npm run manage -- admin --email 'admin@halcinema.example' --name 'HAL CINEMA管理者'
 ```
 
 prepare-adminコマンドは、未作成の場合だけアカウントを準備します。ランダムな不明パスワードのハッシュで初期化し、元の値は保存・表示しません。既存アカウントのパスワードは変更しません。
+
+## 定期処理
+
+`npm run dev` が `operations-worker` と送信停止中の `mail-worker` を起動します。
+
+- 起動時と処理終了の1時間後に会員ランクと特典を再計算します。単発で実行する場合は `npm run manage -- refresh-memberships` を使います。
+- TMDbを設定すると、[定期同期](MOVIE_DETAILS.md)が有効になります。対象は管理者が取り込んだ作品のうち、自動同期が有効で期限を迎えたものだけです。
+
+## TMDb
+
+映画検索と取込には [API Read Access Token](https://developer.themoviedb.org/docs/authentication-application) を使います。Windows の PowerShell で次を実行し、入力待ちになったらトークン本体だけを貼り付けます。先頭の `Bearer ` や API Key は不要です。
+
+```powershell
+$s = Read-Host 'TMDb API Read Access Token' -AsSecureString
+try {
+    [Environment]::SetEnvironmentVariable('TMDB_READ_TOKEN', [System.Net.NetworkCredential]::new('', $s).Password, 'User')
+} finally {
+    $s.Dispose()
+    Remove-Variable s
+}
+```
+
+入力内容は表示されません。保存先はWindowsのユーザー環境変数で、同一ユーザーのプロセスから読み取れます。リポジトリのファイル、フロントエンドの設定、チャット、ログに値を記載しないでください。
+
+1. 起動中なら Ctrl+C で停止し、`movie` 直下で `npm run dev` を実行します。起動元に `TMDB_READ_TOKEN` がある場合はそちらを優先します。変更前の値が残っている場合は `Remove-Item Env:TMDB_READ_TOKEN -ErrorAction SilentlyContinue` でそのシェルの設定だけを外してから起動します。
+2. 「作品ライブラリ」→「TMDbで検索」で作品名を検索します。プレビューでは未登録のままです。「非公開で取り込む」で保存し、同じ作品には「取込済み · 編集」が表示されます。
+3. 上映期間と不足している必須項目を入力し、「一般サイトに公開する」を選んで保存します。利用者画面の作品一覧で確認します。上映回を組むまで予約はできません。
+4. 障害時は「作品ライブラリ」のエラーと同期状態を確認します。認証エラーなら設定を確認して再起動し、利用上限や一時障害なら時間をおきます。手動の再取得ではプレビューの上書き対象を必ず確認してください。
+
+トークン設定後は日本公開中の作品を[自動で追加](MOVIE_DETAILS.md)します。非公開にするときは作品編集で公開のチェックだけを外して保存します。上映期間が未定でも変更できます。
+
+起動スクリプトはこの値を Flask と同期処理にだけ渡します。起動中に `npm run manage -- sync-tmdb` で期限を迎えた作品の同期を実行できます。実データが更新されるため、接続確認だけなら検索で十分です。連携を外す場合はユーザー環境変数を削除し、起動元の古い値も外して再起動します。未設定でも手動登録・通常の予約は利用できます。
 
 ## 作品と上映回
 
@@ -54,16 +72,16 @@ prepare-adminコマンドは、未作成の場合だけアカウントを準備�
 
 空きが足りない場合も、映画と作成できた上映回は保存し、不足する回数を表示します。登録済みの映画には、上映スケジュール画面の「自動で割り当てる」を使えます。既存の上映回・予約を残し、各日の設定回数に足りない分だけを追加するため、同じ設定で繰り返しても二重登録しません。作品の上映期間を延ばした場合もこのボタンで追加します。
 
-映画の新規登録と上映回・座席の準備は同じDBトランザクションで保存します。DBエラー時はまとめて取り消します。自動・手動の登録はスクリーンのロックと20分の間隔チェックを共有し、同時操作による重複を防ぎます。この機能のためのDB移行は不要です。
+映画の新規登録と上映回・座席の準備は同じDBトランザクションで保存します。DBエラー時はまとめて取り消します。自動・手動の登録はスクリーンのロックと20分の間隔チェックを共有し、同時操作による重複を防ぎます。上映回の編集も登録と同じ条件で検査します。料金と座席の設定には最新のDB移行が必要です。
 
 ## 画像とバックアップ
 
-画像はbackend/uploadsにUUID名のWebPとして保存します。DBには /api/cinema/media/... のパスだけを保存します。最大辺2400pxに縮小し、向きと形式を揃えてメタデータを除去します。Docker開発構成はbackendディレクトリをマウントするため、コンテナ再作成後も残ります。
+作品・フード・バナーの画像は最大辺2400pxに縮小し、向きと形式を揃えてメタデータを除去します。UUID名のWebPをローカルDBと同じ保存領域の `uploads` に置き、`/api/cinema/media/...` で配信します。[バックアップと復旧](../README.md)ではDBと画像を一組で扱います。
 
-DBのバックアップとuploadsディレクトリの両方を保管してください。今回の変更前のDBバックアップは backups/movie-before-admin-20260910.sql です。ソース管理には含めません。未使用の画像は、24時間経過後に次のコマンドで削除できます。
+作品・フード・掲載内容のどこからも参照されず、保存から24時間を過ぎた画像だけを次のコマンドで削除できます。
 
 ```powershell
-docker compose exec backend python manage.py prune-uploads
+npm run manage -- prune-uploads
 ```
 
 ## API
@@ -82,7 +100,20 @@ docker compose exec backend python manage.py prune-uploads
 | DELETE /api/admin/movies/:id | 更新日時付きの削除 |
 | POST /api/admin/uploads | 画像検証・保存 |
 | GET /api/admin/operations | スクリーン・上映回・直近100予約 |
-| POST /api/admin/showings | 上映回登録 |
+| POST /api/admin/showings、PUT /api/admin/showings/:id | 上映回の登録・編集、個別価格 |
+| POST /api/admin/screens | 劇場・名前・プリセットから座席付きで新規登録 |
+| GET /api/admin/alerts | ダッシュボードの問題3種類の件数 |
+| GET /api/admin/tmdb/search、GET /api/admin/tmdb/:id | 検索とプレビュー |
+| POST /api/admin/tmdb/:id/import、POST /api/admin/movies/:id/sync | 明示取込、確認した内容で再同期 |
+| GET /api/admin/catalog-images、PUT /api/admin/foods/:id/image | 画像管理一覧、商品画像の保存・解除 |
+| POST /api/admin/banners、PUT・DELETE /api/admin/banners/:id | 広告バナーの登録・更新・削除 |
+| GET /api/catalog-images | 一般向けの有効商品画像と掲載中のバナー |
+| GET・POST /api/admin/coupons、PUT /api/admin/coupons/:id | 一覧・作成・利用条件や有効状態の編集 |
+| POST /api/admin/reservations/search、GET /api/admin/reservations/:id | 予約検索と詳細 |
+| GET /api/admin/members、GET /api/admin/members/:id | 会員の検索、ランク・特典・予約の確認 |
+| POST /api/admin/members/:id/benefits/:benefit_id/use | 当月有効な特典の利用 |
+| GET /api/member/benefits | ログイン中の本人のランクと特典履歴 |
+| POST /api/reservations/quote | 購入前の再計算、クーポン条件の確認 |
 | DELETE /api/admin/showings/:id | 予約のない上映回の削除 |
 | GET /api/movies, /api/movies/:id | 一般画面の作品情報 |
 | GET /api/screenings/:id | 実座席・予約状況・DBの券種 |
@@ -92,12 +123,12 @@ docker compose exec backend python manage.py prune-uploads
 
 ## 公開時の設定と制約
 
-- このCompose構成はローカル開発用です。公開時はHTTPS、適切なアプリサーバー、DBと画像の永続ストレージ・バックアップを用意してください。
+- この起動構成はローカル開発用です。公開時はHTTPS、適切なアプリサーバー、DBと画像の永続ストレージ・バックアップを用意してください。
 - ADMIN_COOKIE_SECURE=true、ADMIN_ORIGINSには公開サイトの正確なオリジンを設定します。API_INTERNAL_URLはサーバーから接続できるFlaskのアドレスです。プロキシはブラウザのHostを保持します。
 - 管理者セッションは8時間、HttpOnly / SameSite=Strict。更新時にはOriginとCSRFを検証します。ADMIN権限はリクエストごとにDBで確認します。
-- 会員ログインもDBのセッションで確認します。決済サービスは未接続で、購入・返金はテスト用の支払い記録だけを更新します。決済事業者への実課金・返金やメール送信は行いません。
+- 会員ログインもDBのセッションで確認します。決済サービスは未接続で、購入・返金はテスト用の支払い記録だけを更新します。実課金・実返金は行いません。予約メールは[設定とワーカー](BOOKING_BENEFITS.md)を有効にすると実送信されます。
 - YouTubeの埋め込み可否は動画側の設定とネットワークに依存します。画像の自動権利確認は行いません。
-- スクリーン画面は既存設備の参照、予約画面は直近100件の参照です。日付をまたぐ上映には未対応です。
+- スクリーン登録は座席配置を選ぶ方式です。予約は条件検索し100件ずつ表示します。日付をまたぐ上映には未対応です。
 
 ## 検証コマンド
 
@@ -107,7 +138,7 @@ frontendで npm run lint、npx tsc --noEmit、node --test lib/*.test.mjs、npm r
 
 ## 会員の予約キャンセル
 
-3000のマイページの予約詳細から、上映開始の1時間前までキャンセルできます。ちょうど1時間前は受付対象です。期限と判定に使う上映日時は日本時間で、サーバーがDBの上映回から確認します。上映日時が不明、期限切れ、期限失効した予約は受け付けません。
+利用者画面のマイページの予約詳細から、上映開始の1時間前までキャンセルできます。ちょうど1時間前は受付対象です。期限と判定に使う上映日時は日本時間で、サーバーがDBの上映回から確認します。上映日時が不明、期限切れ、期限失効した予約は受け付けません。
 
 - `POST /api/login`、`POST /api/register`で会員セッションを発行し、`GET /api/member/session`で確認します。有効期限は8時間です。`POST /api/member/logout`でDBから失効させます。管理者用Cookieとは別です。
 - ブラウザーは同一オリジンの`/api/cinema`経由で通信します。CookieはHttpOnly / SameSite=Strict、更新時はOriginとCSRFトークンを検証します。公開時のSecure属性は`ADMIN_COOKIE_SECURE=true`に従います。
@@ -116,6 +147,6 @@ frontendで npm run lint、npx tsc --noEmit、node --test lib/*.test.mjs、npm r
 - 再送・同時送信でも処理は重複しません。座席IDや購入時の金額・フード明細は履歴として残し、取消済み注文のフード受取案内は表示しません。
 - 現在の`refund_mode`は`simulation`です。実決済を接続するときは、事業者の返金API・冪等キー・失敗や処理中からの再実行を別途実装してください。支払い記録を変えるだけで実際に返金されたことにはできません。
 
-反映時はプロジェクトルートで`docker compose exec backend python manage.py migrate`を実行します。追加するのは会員セッション・試行回数のテーブルだけです。既存の映画・上映回・予約・支払いは変更しません。以前のブラウザー内ログイン情報は認証に使えないため、更新後に一度ログインし直してください。
+反映時はプロジェクトルートで`npm run manage -- migrate`を実行します。この移行には会員セッション・試行回数のテーブルと[最新の管理機能の定義](テーブル定義書.md)が含まれます。既存の映画・上映回・予約・支払いは変更しません。以前のブラウザー内ログイン情報は認証に使えないため、更新後に一度ログインし直してください。
 
 `test_member_cancellation.py`で所有者確認・1時間前の境界・同時取消・座席再予約・失敗時のロールバック・セッション失効を検証します。フロントエンドは`reservationCancellation.test.mjs`で日時とAPI応答を検証します。

@@ -7,6 +7,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 
+import { TicketIcon, ClockIcon, SparklesIcon, UserCircleIcon, Cog6ToothIcon, ArrowRightStartOnRectangleIcon } from "@heroicons/react/24/outline";
+import CinemaMark from "../components/CinemaMark";
 import CampaignHeader from "../components/CampaignHeader";
 import PointsPanel from "./PointsPanel";
 import type { FoodHistory, TicketHistory } from "../../lib/reservationHistoryTypes";
@@ -46,13 +48,13 @@ type Account = ProfileForm & {
   password: string;
 };
 
-const MENU_ITEMS: { key: MenuKey; label: string; meta: string }[] = [
-  { key: "reservations", label: "次の予約", meta: "Next" },
-  { key: "history", label: "購入履歴", meta: "History" },
-  { key: "points", label: "ポイント", meta: "Points" },
-  { key: "profile", label: "プロフィール", meta: "Profile" },
-  { key: "settings", label: "設定", meta: "Settings" },
-  { key: "logout", label: "ログアウト", meta: "Logout" },
+const MENU_ITEMS: { key: MenuKey; label: string; icon: typeof TicketIcon }[] = [
+  { key: "reservations", label: "次の予約", icon: TicketIcon },
+  { key: "history", label: "購入履歴", icon: ClockIcon },
+  { key: "points", label: "ポイント", icon: SparklesIcon },
+  { key: "profile", label: "プロフィール", icon: UserCircleIcon },
+  { key: "settings", label: "設定", icon: Cog6ToothIcon },
+  { key: "logout", label: "ログアウト", icon: ArrowRightStartOnRectangleIcon },
 ];
 
 const VIEW_MENU_KEYS: ViewMenuKey[] = ["reservations", "history", "points", "profile", "settings"];
@@ -192,7 +194,6 @@ function NextReservationPanel({
   return (
     <section>
       <div className="mb-6">
-        <p className="text-xs font-bold uppercase tracking-wide text-[var(--text-muted)]">Next Reservation</p>
         <h2 className="mt-3 text-3xl font-black text-[var(--text-primary)]">次の予約</h2>
         <p className="mt-3 text-sm leading-6 text-[var(--text-secondary)]">
           次に観る映画と、上映前に受け取るフードをここで確認できます。
@@ -215,7 +216,7 @@ function NextReservationPanel({
         ) : (
           <div className="rounded-lg grid min-h-80 place-items-center border border-[var(--border-soft)] bg-[var(--surface-bg)] p-8 text-center">
             <div>
-              <p className="cinema-label">Empty</p>
+              <TicketIcon aria-hidden="true" className="member-empty-icon" />
               <h3 className="mt-3 text-2xl font-black text-[var(--text-primary)]">次の予約はありません</h3>
               <p className="mt-3 text-sm leading-6 text-[var(--text-secondary)]">
                 上映中の作品から、次に観る映画を探せます。
@@ -246,10 +247,10 @@ function NextReservationCard({
   const pickup = getFoodPickupDetails(history);
 
   return (
-    <article className="rounded-lg border border-[var(--border-soft)] bg-[var(--surface-bg)] p-6 shadow-sm sm:p-8">
+    <article className="member-ticket">
       <div className="flex flex-col gap-4 border-b border-[var(--border-soft)] pb-6 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="cinema-label">Your Next Movie</p>
+          <p className="cinema-label">鑑賞チケット</p>
           <h3 className="mt-3 text-3xl font-black leading-tight text-[var(--text-primary)]">{history.movieTitle}</h3>
         </div>
         <StatusBadge history={history} />
@@ -263,7 +264,7 @@ function NextReservationCard({
       </dl>
 
       <div className="mt-6 border-l-4 border-[var(--danger)] bg-[var(--selection-soft)] p-4">
-        <p className="text-xs font-bold uppercase tracking-wide text-[var(--danger)]">Food Pre-Order</p>
+        <p className="text-xs font-bold uppercase tracking-wide text-[var(--danger)]">フード事前注文</p>
         <p className="mt-2 text-sm font-bold text-[var(--text-primary)]">{formatFoodSummary(history.foodItems)}</p>
         {pickup ? (
           <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">
@@ -320,7 +321,6 @@ function PurchaseHistoryPanel({
   return (
     <section>
       <div className="mb-6">
-        <p className="text-xs font-bold uppercase tracking-wide text-[var(--text-muted)]">Purchase History</p>
         <h2 className="mt-3 text-3xl font-black text-[var(--text-primary)]">購入履歴</h2>
         <p className="mt-3 text-sm leading-6 text-[var(--text-secondary)]">
           支払い状況、座席、フード注文を予約ごとに確認できます。
@@ -415,7 +415,7 @@ function ReservationDetailPanel({
     <section className="rounded-lg border border-[var(--border-soft)] bg-[var(--surface-bg)] p-6 sm:p-8">
       <div className="flex flex-col gap-5 border-b border-[var(--border-soft)] pb-6 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="cinema-label">Reservation Detail</p>
+          <p className="cinema-label">予約詳細</p>
           <h2 className="mt-3 text-3xl font-black text-[var(--text-primary)]">{history.movieTitle}</h2>
           <p className="mt-3 break-all text-sm text-[var(--text-secondary)]">予約番号 {history.orderNum ?? history.id}</p>
         </div>
@@ -512,7 +512,6 @@ function ProfilePanel({ account }: { account: Account }) {
 
   return (
     <section>
-      <p className="text-xs font-bold uppercase tracking-wide text-[var(--text-muted)]">Profile</p>
       <h2 className="mt-3 text-3xl font-black text-[var(--text-primary)]">プロフィール</h2>
       <dl className="rounded-lg mt-7 divide-y divide-[var(--border-soft)] border-y border-[var(--border-soft)] bg-[var(--surface-bg)] px-5 sm:px-7">
         <ProfileRow label="名前" value={account.name || "未設定"} />
@@ -548,7 +547,6 @@ function SettingsPanel({
 }) {
   return (
     <section>
-      <p className="text-xs font-bold uppercase tracking-wide text-[var(--text-muted)]">Account Settings</p>
       <h2 className="mt-3 text-3xl font-black text-[var(--text-primary)]">設定</h2>
       <form
         className="rounded-lg mt-7 border border-[var(--border-soft)] bg-[var(--surface-bg)] p-5 sm:p-7"
@@ -629,7 +627,6 @@ function CancelReservationModal({
         aria-labelledby="cancel-title"
         className="rounded-lg w-full max-w-lg border border-[var(--border-soft)] bg-[var(--surface-bg)] p-6 shadow-sm sm:p-8"
       >
-        <p className="cinema-label">Cancel Reservation</p>
         <h2 id="cancel-title" className="mt-3 text-2xl font-black text-[var(--text-primary)]">
           この予約をキャンセルしますか？
         </h2>
@@ -977,54 +974,29 @@ export default function MyPage() {
   return (
     <div className="min-h-screen bg-[var(--page-bg)] text-[var(--text-primary)]">
       <CampaignHeader />
-      <main className="cinema-container cinema-page">
-        <header className="grid gap-6 border-b border-[var(--border-soft)] pb-6 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-center">
-          <div>
-            <p className="cinema-label">HAL CINEMA MEMBER</p>
-            <h1 className="cinema-page-title mt-3    text-[var(--text-primary)]">マイページ</h1>
-            <p className="mt-4 max-w-2xl text-sm leading-7 text-[var(--text-secondary)]">
-              次の予約、フードの受取案内、購入履歴をひとつの場所で確認できます。
-            </p>
-          </div>
-          <div className="rounded-lg border border-[var(--border-soft)] bg-[var(--surface-bg)] px-5 py-4">
-            <p className="text-xs text-[var(--text-muted)]">ログイン中</p>
-            <p className="mt-1 font-black text-[var(--text-primary)]">{displayName}</p>
-            <p className="mt-1 break-all text-sm text-[var(--text-secondary)]">{currentAccount.email}</p>
-          </div>
-        </header>
-
-        <div className="mt-7 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
-          <nav
-            aria-label="マイページメニュー"
-            className="rounded-lg h-fit min-w-0 max-w-full border-y border-[var(--border-soft)] bg-[var(--surface-bg)] p-2 lg:sticky lg:top-28"
-          >
-            <div className="flex w-full max-w-full gap-2 overflow-x-auto lg:grid">
-              {MENU_ITEMS.map((item, index) => {
-                const isActive = activeMenu === item.key;
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => handleMenuClick(item.key)}
-                    aria-current={isActive ? "page" : undefined}
-                    className={`flex min-w-[156px] items-center gap-3 px-3 py-3 text-left transition lg:min-w-0 ${
-                      isActive
-                        ? "bg-[var(--selection-soft)] text-[var(--accent)] ring-1 ring-inset ring-[var(--selection-border)]"
-                        : "text-[var(--text-secondary)] hover:bg-[var(--surface-muted)]"
-                    }`}
-                  >
-                    <span className="font-mono text-xs opacity-65">{String(index + 1).padStart(2, "0")}</span>
-                    <span>
-                      <span className="block text-sm font-bold">{item.label}</span>
-                      <span className="mt-0.5 block text-[10px] uppercase tracking-[0.18em] opacity-65">{item.meta}</span>
-                    </span>
-                  </button>
-                );
-              })}
+      <main className="member-desk">
+        <aside className="member-side">
+          <header>
+            <div className="member-mark" aria-hidden="true"><CinemaMark /></div>
+            <div>
+              <h1>マイページ</h1>
+              <p>{displayName}</p>
+              <p>{currentAccount.email}</p>
             </div>
+          </header>
+          <nav aria-label="マイページメニュー">
+            {MENU_ITEMS.map(({ key, label, icon: Icon }) => (
+              <button key={key} type="button" onClick={() => handleMenuClick(key)}
+                aria-current={activeMenu === key ? "page" : undefined}>
+                <span><Icon aria-hidden="true" /></span>
+                <span>{label}</span>
+              </button>
+            ))}
           </nav>
-
-          <div key={activeMenu} className="cinema-feedback min-w-0">{!["history", "reservations"].includes(activeMenu) && historyNotice && <p role="alert" className="mb-4">{historyNotice}</p>}{activePanel}</div>
+        </aside>
+        <div key={activeMenu} className="member-pane cinema-feedback">
+          {!["history", "reservations"].includes(activeMenu) && historyNotice && <p role="alert" className="mb-4">{historyNotice}</p>}
+          {activePanel}
         </div>
       </main>
 

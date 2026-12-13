@@ -7,7 +7,7 @@ export const metadata = { title: "劇場案内・チケット料金" };
 export default function TheaterPage() {
   return <div className="min-h-screen bg-[var(--page-bg)] text-[var(--text-primary)]">
     <CampaignHeader />
-    <main className="cinema-container cinema-page">
+    <main className="house-guide cinema-container cinema-page">
       <header className="cinema-page-heading"><span className="cinema-eyebrow">HAL CINEMA 名古屋栄</span><h1>劇場案内・チケット料金</h1><p>スクリーンの座席数と、予約時に選べるチケット料金をご案内します。</p></header>
       <div className="grid items-start gap-8 lg:grid-cols-[1fr_360px]">
         <section className="cinema-card overflow-hidden">

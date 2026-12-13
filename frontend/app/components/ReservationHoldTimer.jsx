@@ -37,7 +37,7 @@ export default function ReservationHoldTimer({ draft, onReady }) {
     };
   }, [showingId]);
 
-  return <section className="mb-6 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-bg)] p-4">
+  return <section className="hold-clock mb-6 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-bg)] p-4">
     {ready ? <><p className="text-sm font-bold">座席を仮押さえしています <span role="timer" aria-live="off" className="ml-2 font-mono tabular-nums text-[var(--accent)]">残り {formatHoldRemaining(secondsRemaining(snapshot.expires_at, now))}</span></p><p className="mt-1 text-xs text-[var(--text-secondary)]">時間内に予約を完了してください。画面を戻っても期限は延長されません。</p></>
       : <p role="status" className="text-sm text-[var(--danger)]">{error || (snapshot?.showingId === showingId ? "仮押さえ期限が切れたか、座席の選択が変更されました。" : "仮押さえの残り時間を確認しています…")}
         <Link className="ml-3 underline underline-offset-4" href={showingId ? `/seats?showingId=${encodeURIComponent(showingId)}` : "/seats"}>座席を選び直す</Link></p>}

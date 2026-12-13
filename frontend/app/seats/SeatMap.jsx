@@ -1,3 +1,5 @@
+import "./seats.css";
+
 export default function SeatMap({
   seatRows,
   selectedSeatIds,
@@ -9,23 +11,24 @@ export default function SeatMap({
   const seatGridStyle = { "--seat-columns": columns.length };
 
   return (
-    <div className="p-6">
+    <div className="seat-hall p-6">
       <SeatMapHeader selectedScreening={selectedScreening} />
 
-      <div className="border border-[var(--border-subtle)] bg-[var(--page-bg)] p-4 md:p-6">
-        <div className="mx-auto mb-9 h-10 max-w-3xl border-t-2 border-[var(--border-strong)] pt-3 text-center text-[10px] font-black uppercase tracking-wide text-[var(--text-primary)]">
+      <div className="auditorium">
+        <div className="screen-edge">
           スクリーン
         </div>
 
-        <p id="seat-scroll-hint" className="mb-3 text-xs font-semibold text-[var(--text-secondary)] md:hidden">
+        <p id="seat-scroll-hint" className="mb-3 text-xs font-semibold lg:hidden">
           座席表は横にスクロールできます。
         </p>
         <div
-          className="overflow-x-auto pb-3"
+          className="seat-pan overflow-x-auto"
+          role="region" aria-label="座席表"
           aria-describedby="seat-scroll-hint"
           tabIndex={0}
         >
-          <div className="mx-auto min-w-[860px] max-w-6xl lg:min-w-[660px]">
+          <div className="seat-block" style={seatGridStyle}>
             <div
               className="seat-grid mb-3 grid gap-x-2 text-center font-mono text-[11px] text-[var(--text-muted)] lg:gap-x-1"
               style={seatGridStyle}
@@ -67,23 +70,20 @@ function SeatMapHeader({ selectedScreening }) {
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-4 text-xs text-[var(--text-muted)]">
-        <LegendChip label="利用可能" className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-bg)]" />
-        <LegendChip label="予約済み" className="bg-[var(--disabled-bg)]" />
-        <LegendChip label="仮押さえ中" className="border border-amber-400 bg-amber-100" />
-        <LegendChip
-          label="選択中"
-          className="bg-[var(--selection-bg)] ring-1 ring-[var(--selection-border)]"
-        />
+      <div className="seat-legend">
+        <LegendChip state="free" label="利用可能" />
+        <LegendChip state="reserved" label="予約済み" mark="×" />
+        <LegendChip state="held" label="仮押さえ中" mark="仮" />
+        <LegendChip state="chosen" label="選択中" mark="✓" />
       </div>
     </div>
   );
 }
 
-function LegendChip({ label, className }) {
+function LegendChip({ state, label, mark }) {
   return (
-    <span className="inline-flex items-center gap-2">
-      <span className={`h-3 w-5 rounded-sm ${className}`} />
+    <span>
+      <span className="seat" data-state={state} aria-hidden="true">{mark}</span>
       {label}
     </span>
   );
@@ -124,17 +124,8 @@ function SeatButton({ seat, isSelected, onSeatClick, disabled }) {
         isReserved ? "予約済み" : isHeld ? "仮押さえ中・残り時間を確認" : isSelected ? "選択中" : "利用可能"
       }`}
       onClick={() => onSeatClick(seat)}
-      className={[
-        "h-9 min-w-9 rounded-sm border text-[10px] font-bold transition duration-200 lg:h-9 lg:min-w-0",
-        "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]",
-        isReserved
-          ? "cursor-not-allowed border-[var(--border-subtle)] bg-[var(--disabled-bg)] text-[var(--disabled-text)]"
-          : isHeld
-            ? "border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100"
-          : isSelected
-            ? "border-[var(--selection-border)] bg-[var(--selection-bg)] text-[var(--selection-text)] shadow-sm"
-            : "border-[var(--border-subtle)] bg-[var(--surface-bg)] hover:-translate-y-[1px] hover:bg-[var(--surface-muted)] active:translate-y-[1px]",
-      ].join(" ")}
+      className="seat focus-visible:outline-[var(--selection-border)]"
+      data-state={isReserved ? "reserved" : isHeld ? "held" : isSelected ? "chosen" : "free"}
     >
       {isReserved ? "×" : isHeld ? "仮" : isSelected ? "✓" : seat.column}
     </button>

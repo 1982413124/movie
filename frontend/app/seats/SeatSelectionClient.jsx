@@ -135,7 +135,7 @@ function Selection() {
     finally { mutation.current = false; setBusy(false); }
   }
 
-  if (!data) return <><ReservationStepper currentStep={2} /><main className="cinema-container py-12"><p role={error ? "alert" : "status"}>{error || "最新の座席状況を読み込んでいます。"}</p>
+  if (!data) return <><ReservationStepper currentStep={2} /><main className="booking-message"><p role={error ? "alert" : "status"}>{error || "最新の座席状況を読み込んでいます。"}</p>
     {error && <button className="cinema-button mt-5" onClick={() => setAttempt(value => value + 1)}>もう一度読み込む</button>}<Link href="/movie-now" className="cinema-text-link mt-6">作品一覧へ</Link></main></>;
   const selectedScreening = toScreening(data.showing, new Date(now));
   const selected = data.seats.filter(seat => selectedSeatIds.includes(seat.id));
@@ -147,7 +147,7 @@ function Selection() {
     {remaining > 0 ? <><p className="font-bold">座席を仮押さえしています</p><p role="timer" aria-live="off" className="mt-1 font-mono text-lg font-bold tabular-nums text-[var(--accent)]">残り {formatHoldRemaining(remaining)}</p><p className="mt-1 text-xs text-[var(--text-secondary)]">時間内に予約を完了してください。席の追加や再読み込みで期限は延長されません。</p></>
       : <p role="status">{expired ? "仮押さえ期限が切れました。座席を選び直してください。" : "座席を選ぶと10分間仮押さえします。"}</p>}
   </div>;
-  return <><ReservationStepper currentStep={2} movieId={data.movie.id} showingId={data.showing.id} /><main className="cinema-container grid items-start gap-6 py-8 text-[var(--text-primary)] md:grid-cols-[minmax(0,1fr)_320px]">
+  return <><ReservationStepper currentStep={2} movieId={data.movie.id} showingId={data.showing.id} /><main className="seat-room cinema-container grid items-start gap-6 py-8 text-[var(--text-primary)] md:grid-cols-[minmax(0,1fr)_320px]">
     <section className="min-w-0 rounded-lg overflow-hidden border border-[var(--border-subtle)] bg-[var(--surface-bg)] shadow-sm">
       <MovieSummary movie={data.movie} availableSeats={data.seats.filter(seat => ["available", "selected"].includes(seatHoldStatus(seat, now))).length} selectedScreening={selectedScreening} />
       {inspected && <div className="mx-6 mt-5 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950">

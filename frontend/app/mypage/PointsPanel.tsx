@@ -28,7 +28,7 @@ export default function PointsPanel() {
   function reload(before?:number) { setBusy(true); setError(""); void load(before); }
 
   return <section className="rounded-lg border border-[var(--border-soft)] bg-[var(--surface-bg)] p-6 sm:p-8">
-    <p className="cinema-label">HAL CINEMA POINTS</p><h2 className="mt-3 text-2xl font-bold">ポイント</h2>
+    <h2 className="mt-3 text-2xl font-bold">ポイント</h2>
     <p className="mt-3 text-sm leading-7 text-[var(--text-secondary)]">最終支払額100円につき1ポイント獲得。予約時に1ポイント＝1円で利用できます。</p>
     {error && <div role="alert" className="mt-5 text-sm text-[var(--danger)]"><p>{error}</p><button onClick={() => reload()} className="mt-2 min-h-11 underline">再読み込み</button></div>}
     {data ? <>

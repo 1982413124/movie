@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { CalendarDaysIcon, TicketIcon, ShoppingBagIcon, CheckCircleIcon } from "@heroicons/react/24/outline";
 import CampaignHeader from "../components/CampaignHeader";
@@ -22,7 +23,7 @@ export const metadata = { title: "ご利用ガイド" };
 export default function GuidePage() {
   return <div className="min-h-screen bg-[var(--page-bg)] text-[var(--text-primary)]">
     <CampaignHeader />
-    <main className="cinema-container cinema-page">
+    <main className="visit-guide cinema-container cinema-page">
       <header className="cinema-page-heading"><span className="cinema-eyebrow">ご来場の前に</span><h1>ご利用ガイド</h1><p>ご予約から当日のフード受取まで、ご利用の流れをご案内します。</p></header>
       <div className="grid items-start gap-8 lg:grid-cols-[240px_1fr]">
         <nav aria-label="ガイドの項目" className="cinema-card p-3 lg:sticky lg:top-28">
@@ -43,6 +44,14 @@ export default function GuidePage() {
           </section>
           <section id="questions" className="cinema-card scroll-mt-28 p-7"><h2 className="cinema-section-title">よくあるご質問</h2>
             <div className="mt-4">{questions.map(([question, answer]) => <details key={question} className="cinema-accordion"><summary>{question}</summary><div className="pb-5 text-sm leading-7 text-[var(--text-secondary)]">{answer}</div></details>)}</div>
+          </section>
+          <section id="credits" className="scroll-mt-28 border-t border-[var(--border-soft)] py-6">
+            <h2 className="text-lg font-bold">作品データ</h2>
+            <a href="https://www.themoviedb.org/" className="my-4 inline-block">
+              <Image src="/tmdb.svg" alt="The Movie Database (TMDB)" loading="eager" width={137} height={18} unoptimized />
+            </a>
+            <p className="text-sm">日本公開中の作品情報・画像・予告編情報はTMDBから取得しています。上映回は当館の予定をご確認ください。</p>
+            <p lang="en" className="mt-2 text-xs">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
           </section>
         </div>
       </div>

@@ -55,6 +55,8 @@ export function validateMovie(input) {
   if ((input.title?.length ?? 0) > 255) errors.title = "255文字以内で入力してください。";
   if (!Number.isInteger(input.duration_minutes) || input.duration_minutes < 1 || input.duration_minutes > 600) errors.duration_minutes = "上映時間は1〜600分の整数で入力してください。";
   for (const key of ["release_date", "screening_start", "screening_end"]) {
+    if (key === "release_date" && (input[key] === "" || input[key] === null)) continue;
+    if (key !== "release_date" && input.updated_at && !input.screening_start && !input.screening_end) continue;
     if (!validDate(input[key])) errors[key] = "有効な日付を入力してください。";
   }
   if (!errors.screening_start && !errors.screening_end && input.screening_end < input.screening_start) errors.screening_end = "終了日は開始日以降にしてください。";

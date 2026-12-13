@@ -1,7 +1,10 @@
 import type { CSSProperties } from "react";
 
-export type IconName = "film" | "grid" | "calendar" | "ticket" | "screen" | "arrow" | "plus" | "search" | "edit" | "trash" | "close" | "upload" | "check" | "logout" | "menu" | "external" | "image" | "clock" | "alert";
+export type IconName = "member" | "food" | "coupon" | "film" | "grid" | "calendar" | "ticket" | "screen" | "arrow" | "plus" | "search" | "edit" | "trash" | "close" | "upload" | "check" | "logout" | "menu" | "external" | "image" | "clock" | "alert";
 const paths: Record<IconName, string> = {
+  member: "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2",
+  food: "M5 7h14l-2 14H7L5 7ZM4 7h16M12 7l2-5h4",
+  coupon: "M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4ZM14 6v3m0 2v2m0 2v3",
   film: "M4 3h16v18H4z M8 3v18 M16 3v18 M4 8h4 M4 16h4 M16 8h4 M16 16h4 M8 12h8",
   grid: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   calendar: "M4 5h16v16H4z M4 10h16 M8 3v4 M16 3v4 M8 14h2 M14 14h2 M8 17h2",

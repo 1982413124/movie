@@ -1,16 +1,19 @@
 ﻿import os
-from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
 
 from flask import Flask, g, jsonify, request
 from flask_cors import CORS
-from database.db import db_conn
+from database.db import db_conn, upload_path
 from psycopg import errors
-from admin_auth import auth
+from admin_auth import admin_required, auth
+from admin_operations import operations
 from member_auth import member_auth, member_required
 from reservation_policy import cancellation_info
 from movie_routes import movies
+from tmdb import tmdb
 from schedule_routes import schedule
+from membership import refresh_membership
+from screening_service import TICKET_PRICES
 from benefit_routes import benefits
 from booking_benefits import BenefitError, integer, price_purchase, apply_points, reverse_points, point_balance
 from reservation_mail import email_address, enqueue_reservation_mail
@@ -19,14 +22,16 @@ from seat_holds import holds, consume_holds, lock_showing
 
 app = Flask(__name__)
 CORS(app, resources={r"/api/(?!admin).*": {"origins": "*"}})
-app.config["UPLOAD_DIRECTORY"] = os.getenv("UPLOAD_DIRECTORY", str(Path(__file__).with_name("uploads")))
+app.config["UPLOAD_DIRECTORY"] = str(upload_path())
 app.config["MOVIE_IMAGE_STORAGE"] = os.getenv("MOVIE_IMAGE_STORAGE", "local")
 if app.config["MOVIE_IMAGE_STORAGE"] not in ("local", "database"):
     raise RuntimeError("MOVIE_IMAGE_STORAGE must be local or database")
 app.config["ADMIN_COOKIE_SECURE"] = os.getenv("ADMIN_COOKIE_SECURE", "false" if os.getenv("FLASK_ENV") == "development" else "true").lower() == "true"
 app.register_blueprint(auth)
+app.register_blueprint(operations)
 app.register_blueprint(member_auth)
 app.register_blueprint(movies)
+app.register_blueprint(tmdb)
 app.register_blueprint(schedule)
 app.register_blueprint(benefits)
 app.register_blueprint(holds)
@@ -268,7 +273,7 @@ def load_purchase_master_snapshot(cursor, *, showing_id, requested_movie_id, sea
           ON m.id = sh.movie_id
         JOIN screens sc
           ON sc.id = sh.screen_id
-        WHERE sh.id = %s;
+        WHERE sh.id = %s AND m.is_published AND sc.is_active AND sh.publication_status='on_sale' FOR UPDATE OF sh;
         """,
         (showing_id,),
     )
@@ -306,12 +311,8 @@ def load_purchase_master_snapshot(cursor, *, showing_id, requested_movie_id, sea
 
     ticket_type_ids = unique_values(ticket_type["ticket_type_id"] for ticket_type in ticket_types)
     cursor.execute(
-        """
-        SELECT id, label, current_price
-        FROM ticket_types
-        WHERE id = ANY(%s);
-        """,
-        (ticket_type_ids,),
+        TICKET_PRICES + " WHERE t.id = ANY(%s)",
+        (showing_id, ticket_type_ids),
     )
     ticket_type_by_id = {
         ticket_type_id: {"label": label, "unit_price": current_price}
@@ -337,8 +338,8 @@ def load_purchase_master_snapshot(cursor, *, showing_id, requested_movie_id, sea
         cursor.execute(
             """
             SELECT id, name, current_price
-            FROM foods
-            WHERE id = ANY(%s);
+            FROM (SELECT id,concat_ws(' ',name,nullif(size,'')) AS name,current_price
+                  FROM foods WHERE is_active AND id = ANY(%s) FOR SHARE) menu;
             """,
             (food_ids,),
         )
@@ -639,12 +640,30 @@ def get_reservations():
 @app.patch("/api/reservations/<int:reservation_id>/cancel")
 @member_required
 def cancel_reservation(reservation_id):
+    return cancel_order(reservation_id, g.member["id"])
+
+
+@app.post("/api/admin/reservations/<int:reservation_id>/cancel")
+@admin_required
+def admin_cancel(reservation_id):
+    return cancel_order(reservation_id, None, staff=True)
+
+
+def cancel_order(reservation_id, owner_id, *, staff=False):
     """Keep purchase history; release seats and reverse simulated payments atomically."""
     try:
         with db_conn() as connection, connection.cursor() as cursor:
             # Serialize retries, including requests from other tabs/workers.
+            if staff:
+                cursor.execute("SELECT user_id FROM orders WHERE id=%s FOR UPDATE", (reservation_id,))
+                found = cursor.fetchone()
+                if not found:
+                    return jsonify(message="予約が見つかりません。"), 404
+                owner_id = found[0]
             cursor.execute("""SELECT id, order_status, cancelled_at FROM orders
-                WHERE id = %s AND user_id = %s FOR UPDATE""", (reservation_id, g.member["id"]))
+                WHERE id = %s AND user_id = %s FOR UPDATE""" if owner_id is not None
+                else "SELECT id, order_status, cancelled_at FROM orders WHERE id=%s AND user_id IS NULL FOR UPDATE",
+                (reservation_id, owner_id) if owner_id is not None else (reservation_id,))
             order = cursor.fetchone()
             if not order:
                 return jsonify({"status": "error", "message": "予約が見つかりません。"}), 404
@@ -672,10 +691,12 @@ def cancel_reservation(reservation_id):
                     updated_at = CURRENT_TIMESTAMP WHERE order_id = %s AND released_at IS NULL
                     RETURNING showing_id, seat_id""", (reservation_id,))
                 released_seats = [row[1] for row in cursor.fetchall()]
-                reverse_points(cursor, g.member["id"], reservation_id)
+                if owner_id is not None:
+                    reverse_points(cursor, owner_id, reservation_id)
+                    refresh_membership(cursor, owner_id)
                 enqueue_reservation_mail(cursor, reservation_id, "CANCELLED")
 
-            balance = point_balance(cursor, g.member["id"])
+            balance = point_balance(cursor, owner_id)
 
             cursor.execute("""SELECT order_id, payment_method, payment_amount, payment_status, paid_at
                 FROM payments WHERE order_id = ANY(%s) ORDER BY order_id, id""", ([reservation_id],))
@@ -929,6 +950,7 @@ def create_reservation():
                     (order_id, payment_method, total_price, "paid"),
                 )
                 balance = apply_points(cursor, user_id, order_id, pricing)
+                refresh_membership(cursor, user_id)
                 email_status = enqueue_reservation_mail(cursor, order_id, "CONFIRMED")
 
         return (

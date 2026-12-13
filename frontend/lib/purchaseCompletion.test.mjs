@@ -9,6 +9,7 @@ test("formats multiple selected seats into purchase completion details", () => {
   const details = buildPurchaseCompletion(
     {
       screeningId: "scr-1820",
+      moviePoster: "/api/cinema/media/ticket.webp",
       seatIds: ["C-4", "C-5"],
       ticketTypes: [
         { ticketTypeId: "general", label: "一般", unitPrice: 1800, quantity: 1 },
@@ -27,6 +28,7 @@ test("formats multiple selected seats into purchase completion details", () => {
 
   assert.equal(details.orderNum, "ORD-260518-4837");
   assert.equal(details.purchaseDatetime, "2026/05/18 21:30");
+  assert.equal(details.moviePoster, "/api/cinema/media/ticket.webp");
   assert.equal(details.movieTitle, "SPIDER MAN");
   assert.equal(details.screeningDatetime, "本日 18:20");
   assert.equal(details.screenName, "スクリーン 3");

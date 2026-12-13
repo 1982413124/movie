@@ -17,6 +17,7 @@ export function getCalendarDays(screenings, { from, to, releaseDate, endDate } =
 export function getScreeningStatus(screening, remainingSeats, now = new Date()) {
   const startsAt = new Date(screening.dateId + "T" + screening.startTime + ":00+09:00");
   if (startsAt <= now) return { status: "closed", bookable: false, availabilityLabel: "受付終了", availabilitySymbol: "−" };
+  if (screening.salesStopped) return { status: "not-on-sale", bookable: false, availabilityLabel: "販売停止", availabilitySymbol: "−" };
   if (screening.salesStartAt && new Date(screening.salesStartAt) > now) {
     return { status: "not-on-sale", bookable: false, availabilityLabel: "販売開始前", availabilitySymbol: "時計" };
   }

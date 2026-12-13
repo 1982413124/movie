@@ -2,20 +2,20 @@ import Link from "next/link";
 
 export default function EmptyConfirm() {
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8 text-gray-800">
-      <section className="rounded-lg border border-gray-200 bg-[var(--surface-bg)] p-8 shadow-md">
-          <p className="text-sm font-semibold text-gray-500">
+    <main className="cinema-container">
+      <section className="booking-message">
+          <p className="cinema-label">
             購入確認
           </p>
-          <h1 className="cinema-page-title mt-3  font-bold text-gray-800">
+          <h1 className="cinema-page-title">
             確認する購入内容がありません
           </h1>
-          <p className="mt-4 max-w-[58ch] text-sm leading-7 text-gray-600">
+          <p className="mt-4 text-sm text-[var(--text-secondary)]">
             座席を選択してから購入内容の確認へ進んでください。
           </p>
           <Link
             href="/seats"
-            className="mt-8 inline-flex rounded-lg bg-gray-700 px-5 py-4 text-sm font-bold text-white transition-colors hover:bg-gray-800"
+            className="cinema-button mt-6 bg-[var(--button-bg)] text-[var(--button-text)]"
           >
             座席選択へ戻る
           </Link>

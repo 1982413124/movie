@@ -134,3 +134,10 @@ test("mypage reads DB-backed reservation histories for list and detail views", (
   assert.match(mypageSource, /PurchaseHistoryPanel/);
   assert.match(mypageSource, /ReservationDetailPanel/);
 });
+
+test("DB-created films keep their title, screening date and human seat labels in history", () => {
+  const [history] = normalizeReservationHistoryResponse({ reservations: [{ id: 1, movie_id: "new-film", movie_title: "新しい映画", screening_id: "show-new", screening_date: "2026-10-01", screening_time: "12:00", seats: ["screen-1-A-1"], seat_labels: ["A-1"] }] });
+  assert.equal(history.movieTitle, "新しい映画");
+  assert.equal(history.showtime, "2026-10-01 12:00");
+  assert.deepEqual(history.seats, ["A-1"]);
+});

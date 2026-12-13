@@ -27,6 +27,14 @@ test("discovery filters use registered future showings and exclude other films",
   assert.equal(toMovieCard({ ...movie, status: "UNSCHEDULED" }, [], now).releaseStatus, "unscheduled");
 });
 
+test("stopped sales keep the time visible without a booking link", () => {
+  const stopped = { ...showing, publication_status: "stopped" };
+  assert.equal(toMovieCard(movie, [stopped], now).bookingHref, undefined);
+  const slot = toScreening(stopped, now);
+  assert.equal(slot.bookable, false);
+  assert.equal(slot.availabilityLabel, "販売停止");
+});
+
 test("the calendar preserves admin showing IDs and real remaining seats", () => {
   const schedule = toMovieSchedule({ movie, showings: [showing, { ...showing, id: "other-film", movie_id: "other" }] }, undefined, now);
   assert.equal(schedule.movie.id, movie.id);
@@ -66,4 +74,43 @@ test("the schedule API loads the selected movie and rejects mismatched responses
   assert.equal(requested, "http://backend:5000/api/movies/movie-chiikawa");
   assert.equal(data.movie.id, movie.id);
   await assert.rejects(loadScreeningSchedule({ movieId: "different", fetchImpl: async () => ({ ok: true, json: async () => ({ movie, showings: [] }) }) }));
+});
+
+test("a selected screening keeps overrides including free tickets separate from base prices", () => {
+  const tickets = [{ id: "general", label: "一般", price: 1800 }];
+  const schedule = toMovieSchedule({
+    movie, ticket_types: tickets,
+    showings: [{ ...showing, prices: { general: 0 } }, { ...showing, id: "regular", prices: {} }],
+  }, showing.show_date, now);
+  assert.deepEqual(schedule.ticketTypes, tickets);
+  assert.equal(schedule.screenings[0].prices.general, 0);
+  assert.deepEqual(schedule.screenings[1].prices, {});
+});
+
+test("the film rail shows distinct remaining start times for only the nearest date in Japan", () => {
+  const artwork = { ...movie, backdrop_image: "/api/cinema/media/scene.webp", synopsis: "物語" };
+  const screenings = ["20:00", "09:00", "10:00", "11:45", "15:00", "11:45", "19:30", "21:00"]
+    .map(time => ({ ...showing, start_time: time + ":00" }));
+  const tomorrow = { ...showing, show_date: "2026-09-14" };
+  const card = toMovieCard(artwork, [tomorrow, ...screenings], now);
+  assert.equal(card.backdrop, artwork.backdrop_image);
+  assert.equal(card.synopsis, artwork.synopsis);
+  assert.equal(card.nextDate, showing.show_date);
+  assert.deepEqual(card.nextTimes, ["11:45", "15:00", "19:30", "20:00"]);
+  const next = toMovieCard(movie, [tomorrow, { ...showing, movie_id: "another" }], now);
+  assert.equal(next.isToday, false);
+  assert.equal(next.nextDate, tomorrow.show_date);
+  assert.deepEqual(next.nextTimes, ["13:00"]);
+  const empty = toMovieCard(movie, [], now);
+  assert.deepEqual(empty.nextTimes, []);
+  assert.equal(empty.nextDate, undefined);
+  assert.equal(empty.backdrop, "");
+});
+
+test("booking links require remaining seats and manual videos take precedence", () => {
+  const card = toMovieCard({...movie, youtube_id:"abcdefghijk", preview_keys:["01234567890"]},
+    [{...showing, held_count:7}], now);
+  assert.equal(card.bookingHref, undefined);
+  assert.deepEqual(card.previewKeys, ["abcdefghijk","01234567890"]);
+  assert.equal(toMovieCard({...movie, release_date:"2027-01-04", jp_position:1}, [], now).jpPosition,null);
 });

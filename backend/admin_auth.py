@@ -29,6 +29,10 @@ def allowed_origin():
     return request.headers.get("Origin") in allowed
 
 
+class AdminServiceError(Exception):
+    """An upstream failure with a safe, operator-facing message."""
+
+
 def admin_required(fn):
     @wraps(fn)
     def decorated(*args, **kwargs):
@@ -51,6 +55,8 @@ def admin_required(fn):
             g.admin = {"id": row[0], "name": row[1], "email": row[2], "role": row[3]}
             g.csrf_token = row[4]
             return fn(*args, **kwargs)
+        except AdminServiceError as exc:
+            return failure(str(exc), 503)
         except Exception:
             current_app.logger.exception("Admin request failed")
             return failure("サーバーに接続できません。時間をおいて再試行してください。", 503)

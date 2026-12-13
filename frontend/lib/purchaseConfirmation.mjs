@@ -58,6 +58,7 @@ export function buildPurchaseConfirmation(draft) {
 
   return {
     movieTitle: draft?.movieTitle ?? movieDetail.title,
+    moviePoster: draft?.moviePoster ?? null,
     posterLabel: draft?.movieTitle ?? movieDetail.title,
     theaterName: draft?.theaterName ?? screening.theaterName,
     screeningDatetime: `${draft?.screeningDate ?? screening.dateLabel} ${draft?.screeningTime ?? screening.label}`,

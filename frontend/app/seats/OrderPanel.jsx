@@ -70,7 +70,7 @@ export default function OrderPanel({
 
 function PanelTitle({ selectedScreening }) {
   return (
-    <div className="flex items-start justify-between gap-4">
+    <div className="ticket-heading flex items-start justify-between gap-4">
       <div>
         <p className="text-[10px] font-black uppercase tracking-wide text-[var(--text-muted)]">
           予約内容

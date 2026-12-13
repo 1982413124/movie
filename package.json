@@ -1,0 +1,16 @@
+{
+  "name": "movie",
+  "private": true,
+  "scripts": {
+    "dev": ".\\backend\\.venv\\Scripts\\python.exe backend/local_dev.py",
+    "manage": ".\\backend\\.venv\\Scripts\\python.exe backend/local_dev.py manage",
+    "backup": ".\\backend\\.venv\\Scripts\\python.exe backend/local_dev.py backup",
+    "restore": ".\\backend\\.venv\\Scripts\\python.exe backend/local_dev.py restore"
+  },
+  "dependencies": {
+    "@gsap/react": "^2.1.2"
+  },
+  "optionalDependencies": {
+    "@embedded-postgres/windows-x64": "16.16.0-beta.19"
+  }
+}

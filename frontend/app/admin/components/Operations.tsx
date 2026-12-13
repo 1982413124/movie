@@ -1,44 +1,332 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { cinemaApi } from "@/lib/cinema-api";
 import type { AdminSession, Movie, Screen, Showing } from "@/lib/cinema-types";
 import { japanDate } from "@/lib/movie-domain.mjs";
 import { useNotice } from "./AdminShell";
-import { useToastError } from "@/lib/use-toast-error";
 import { ErrorState, LoadingRows } from "./Shared";
 import Icon from "./Icon";
 import AutoSchedulePanel from "./AutoSchedulePanel";
+import { useAdminData } from "./useAdminData";
 
-type Reservation = { id: number; order_num: string; order_status: string; total_amount: number; created_at: string; seat_count: number; movie_title: string };
-type Data = { screens: Screen[]; showings: Showing[]; reservations: Reservation[] };
-export default function Operations({ session, view }: { session: AdminSession; view: "schedule" | "reservations" | "screens" }) {
-  const [data, setData] = useState<Data | null>(null);
-  const [movies, setMovies] = useState<Movie[]>([]);
-  const [error, setError] = useState(""); const [formError, setFormError] = useState("");
-  useToastError(formError);
+type Data = {
+  screens: Screen[];
+  showings: Showing[];
+  layouts: Record<string, [number, number]>;
+  theaters: { id: number; theater_name: string }[];
+  tickets: { id: string; label: string; current_price: number }[];
+};
+
+export default function Operations({
+  session,
+  view,
+}: {
+  session: AdminSession;
+  view: "schedule" | "screens";
+}) {
+  const { data, error, reload } = useAdminData<Data>("operations");
+  const [editing, setEditing] = useState<Showing>();
+  const [formError, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({ movie_id: "", screen_id: "", show_date: japanDate(), start_time: "10:00" });
-  const lock = useRef(false); const notify = useNotice();
-  const load = useCallback(() => Promise.all([cinemaApi<Data>("admin/operations"), cinemaApi<{ movies: Movie[] }>("admin/movies")])
-    .then(([operations, catalog]) => { setData(operations); setMovies(catalog.movies); setError(""); })
-    .catch((cause: Error) => setError(cause.message)), []);
-  useEffect(() => { void load(); }, [load]);
+  const [date, setDate] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
+  const notify = useNotice();
   async function save(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if (lock.current) return; lock.current = true; setBusy(true); setFormError("");
-    try { await cinemaApi("admin/showings", { method: "POST", body: JSON.stringify(form) }, session.csrf_token); notify("上映回を登録しました。"); await load(); }
-    catch (cause) { setFormError((cause as Error).message); }
-    finally { lock.current = false; setBusy(false); }
+    event.preventDefault();
+    if (busy || !data) return;
+    const form = new FormData(event.currentTarget);
+    const prices: Record<string, number> = {};
+    for (const ticket of data.tickets) {
+      const value = form.get("price-" + ticket.id);
+      if (value) prices[ticket.id] = Number(value);
+    }
+    const payload =
+      view === "screens"
+        ? { name: form.get("name"), layout: form.get("layout"), theater_id: Number(form.get("theater")) }
+        : {
+            movie_id: form.get("movie"),
+            screen_id: form.get("screen"),
+            show_date: form.get("date"),
+            start_time: form.get("time"),
+            updated_at: editing?.updated_at,
+            prices,
+          };
+    const path = view === "screens" ? "screens" : editing ? "showings/" + editing.id : "showings";
+    setBusy(true);
+    setError("");
+    try {
+      await cinemaApi(
+        "admin/" + path,
+        { method: editing ? "PUT" : "POST", body: JSON.stringify(payload) },
+        session.csrf_token,
+      );
+      notify(view === "screens" ? "スクリーンと座席を登録しました。" : "上映回を保存しました。");
+      formRef.current?.reset();
+      setEditing(undefined);
+      if (date && view === "schedule") setDate(String(form.get("date")));
+      await reload();
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setBusy(false);
+    }
   }
-  const title = { schedule: "上映スケジュール", reservations: "予約一覧", screens: "スクリーン" }[view];
-  if (error) return <ErrorState message={error} retry={load} />;
+  if (error) return <ErrorState message={error} retry={reload} />;
   if (!data) return <LoadingRows />;
-  const statuses: Record<string, string> = { paid: "支払済み", pending: "決済待ち", cancelled: "キャンセル", expired: "期限切れ" };
-  return <div className="admin-page-enter"><div className="admin-page-heading"><div><p className="eyebrow">THEATER OPERATIONS</p><h1>{title}</h1><p className="admin-muted">{view === "schedule" ? "作品とスクリーンを選んで、上映回を登録します。" : view === "reservations" ? "新しい予約から100件を表示しています。金額は購入時の記録です。" : "登録済みスクリーンの座席数を確認できます。"}</p></div></div>
-    {view === "screens" && <div className="operations-grid">{data.screens.map(screen => <section className="screen-card" key={screen.id}><Icon name="screen" size={34} /><p className="eyebrow">{screen.theater_name}</p><h2>{screen.name}</h2><strong>{screen.seat_count}</strong><small>席</small></section>)}</div>}
-    {view === "schedule" && <AutoSchedulePanel movies={movies} csrf={session.csrf_token} onComplete={load} />}
-    {view === "schedule" && <><form className="form-panel schedule-form" onSubmit={save}><div className="form-section-heading"><span><Icon name="plus" size={14} /></span><div><h2>上映回を追加</h2><p>上映時間は作品の長さから計算します。同じスクリーンの重複は登録できません。</p></div></div><div className="field-row"><label className="admin-field">作品<select required value={form.movie_id} onChange={event => setForm({ ...form, movie_id: event.target.value })}><option value="">作品を選択</option>{movies.map(movie => <option key={movie.id} value={movie.id}>{movie.title}</option>)}</select></label><label className="admin-field">スクリーン<select required value={form.screen_id} onChange={event => setForm({ ...form, screen_id: event.target.value })}><option value="">スクリーンを選択</option>{data.screens.map(screen => <option key={screen.id} value={screen.id}>{screen.name} · {screen.seat_count}席</option>)}</select></label><label className="admin-field">上映日<input type="date" required min={japanDate()} value={form.show_date} onChange={event => setForm({ ...form, show_date: event.target.value })} /></label><label className="admin-field">開始時刻<input type="time" required value={form.start_time} onChange={event => setForm({ ...form, start_time: event.target.value })} /></label></div>{formError && <p className="admin-inline-error" role="alert">{formError}</p>}<button className="admin-button primary" disabled={busy}>{busy ? <span className="admin-spinner" /> : <Icon name="plus" />}{busy ? "登録中…" : "上映回を登録"}</button></form></>}
-    {view === "reservations" && <div className="operation-list">{data.reservations.length ? data.reservations.map(reservation => <article className="operation-row" key={reservation.id}><div><p>{reservation.order_num}</p><h3>{reservation.movie_title || "フード注文"}</h3><p>{new Date(reservation.created_at).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })} · {reservation.seat_count}席</p></div><div><span className="status-badge status-ended">{statuses[reservation.order_status] ?? reservation.order_status}</span><strong>¥{reservation.total_amount.toLocaleString()}</strong></div></article>) : <div className="admin-empty"><Icon name="ticket" size={30} /><h2>予約はまだありません</h2></div>}</div>}
+  const title = view === "screens" ? "スクリーン" : "上映スケジュール";
+  const edit = (showing?: Showing) => {
+    setEditing(showing);
+    setError("");
+    formRef.current?.scrollIntoView({ block: "center" });
+  };
+  return (
+    <div className="admin-page-enter">
+      <div className="admin-page-heading">
+        <div>
+          <p className="eyebrow">THEATER OPERATIONS</p>
+          <h1>{title}</h1>
+          <p className="admin-muted">
+            {view === "schedule"
+              ? "日付とスクリーンを選び、上映回と料金を設定します。"
+              : "座席数は選択した配置から計算します。"}
+          </p>
+        </div>
+      </div>
+      {view === "screens" ? (
+        <>
+          <form className="form-panel desk-form" onSubmit={save} ref={formRef}>
+            <h2>スクリーンを登録</h2>
+            <div className="desk-fields">
+              <label className="admin-field">
+                劇場
+                <select name="theater" required>
+                  {data.theaters.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.theater_name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="admin-field">
+                スクリーン名
+                <input name="name" required maxLength={100} />
+              </label>
+              <label className="admin-field">
+                座席配置
+                <select name="layout" required defaultValue="">
+                  <option disabled value="">
+                    配置を選択
+                  </option>
+                  {Object.entries(data.layouts).map(([id, [rows, cols]]) => (
+                    <option key={id} value={id}>
+                      {rows}列 × {cols}席（計{rows * cols}席）
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {!data.theaters.length && <p>劇場が登録されていません。</p>}
+            {formError && (
+              <p role="alert" className="admin-inline-error">
+                {formError}
+              </p>
+            )}
+            <button className="admin-button primary" disabled={busy || !data.theaters.length}>
+              座席を一括生成して登録
+            </button>
+          </form>
+          <div className="operations-grid">
+            {data.screens.map((screen) => (
+              <section className="screen-card" key={screen.id}>
+                <Icon name="screen" size={34} />
+                <p className="eyebrow">{screen.theater_name}</p>
+                <h2>{screen.name}</h2>
+                <strong>{screen.seat_count}</strong>
+                <small>席</small>
+              </section>
+            ))}
+          </div>
+        </>
+      ) : (
+        <Schedule
+          {...{ editing, edit, data, formRef, formError, busy, save, reload, date, setDate }}
+          csrf={session.csrf_token}
+        />
+      )}
+    </div>
+  );
+}
 
-  </div>;
+function Schedule({
+  data,
+  csrf,
+  editing,
+  edit,
+  date,
+  setDate,
+  formRef,
+  formError,
+  busy,
+  save,
+  reload,
+}: {
+  data: Data;
+  csrf: string;
+  editing?: Showing;
+  edit: (s?: Showing) => void;
+  date: string;
+  setDate: (v: string) => void;
+  formRef: React.RefObject<HTMLFormElement | null>;
+  formError: string;
+  busy: boolean;
+  save: (e: React.FormEvent<HTMLFormElement>) => Promise<void>;
+  reload: () => Promise<void>;
+}) {
+  const catalog = useAdminData<{ movies: Movie[] }>("movies");
+  const missing = useSearchParams().get("issue") === "missing";
+  if (catalog.error) return <ErrorState message={catalog.error} retry={catalog.reload} />;
+  if (!catalog.data) return <LoadingRows />;
+  const movies = catalog.data.movies;
+  const today = japanDate();
+  const visible = data.showings.filter((s) => (date ? s.show_date === date : s.show_date >= today));
+  const locked = editing && (editing.has_reservations || editing.held_count > 0);
+  const outstanding = !missing
+    ? []
+    : movies.filter(
+        (movie) =>
+          movie.is_published &&
+          movie.status === "NOW_SHOWING" &&
+          !data.showings.some(
+            (s) =>
+              s.movie_id === movie.id &&
+              new Date(s.show_date + "T" + s.start_time + "+09:00").getTime() > Date.now(),
+          ),
+      );
+  return (
+    <>
+      {missing && (
+        <div className="form-panel desk-form">
+          <h2>今後の上映回がない作品</h2>
+          {outstanding.map((m) => (
+            <p key={m.id}>{m.title}</p>
+          ))}
+          {!outstanding.length && "該当なし"}
+        </div>
+      )}
+      <AutoSchedulePanel movies={movies} csrf={csrf} onComplete={reload} />
+      <form className="form-panel desk-form" key={editing?.id ?? "new"} onSubmit={save} ref={formRef}>
+        <h2>{editing ? "上映回を編集" : "上映回を追加"}</h2>
+        <p>終了時刻は作品の長さから計算します。前後の上映とは20分以上空けてください。</p>
+        {locked && <p>予約履歴または仮押さえがあるため、料金のみ変更できます。</p>}
+        <div className="desk-fields">
+          <label className="admin-field">
+            作品
+            <select required name="movie" defaultValue={editing?.movie_id ?? ""}>
+              <option value="">作品を選択</option>
+              {movies
+                .filter((m) => !locked || m.id === editing.movie_id)
+                .map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.title}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label className="admin-field">
+            スクリーン
+            <select required name="screen" defaultValue={editing?.screen_id ?? ""}>
+              <option value="">スクリーンを選択</option>
+              {data.screens
+                .filter((s) => !locked || s.id === editing.screen_id)
+                .map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} · {s.seat_count}席
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label className="admin-field">
+            上映日
+            <input
+              name="date"
+              type="date"
+              required
+              readOnly={locked}
+              min={today}
+              defaultValue={editing?.show_date ?? today}
+            />
+          </label>
+          <label className="admin-field">
+            開始時刻
+            <input
+              name="time"
+              type="time"
+              required
+              readOnly={locked}
+              defaultValue={editing?.start_time.slice(0, 5) ?? "10:00"}
+            />
+          </label>
+        </div>
+        <h3>個別価格（円）</h3>
+        <p>空欄は既定価格です。0円も設定できます。購入済みの料金は変わりません。</p>
+        <div className="desk-fields">
+          {data.tickets.map((t) => (
+            <label key={t.id} className="admin-field">
+              {t.label}（既定 {t.current_price.toLocaleString()}円）
+              <input
+                type="number"
+                min={0}
+                max={1000000}
+                step={1}
+                name={"price-" + t.id}
+                defaultValue={editing?.prices?.[t.id] ?? ""}
+                placeholder="既定価格"
+              />
+            </label>
+          ))}
+        </div>
+        {formError && (
+          <p role="alert" className="admin-inline-error">
+            {formError}
+          </p>
+        )}
+        <div className="desk-actions">
+          <button className="admin-button primary" disabled={busy}>
+            {editing ? "上映回を更新" : "上映回を登録"}
+          </button>
+          {editing && (
+            <button className="admin-button secondary" type="button" disabled={busy} onClick={() => edit()}>
+              編集をやめる
+            </button>
+          )}
+        </div>
+      </form>
+      <label className="admin-field">
+        上映日で絞り込み
+        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      </label>
+      <div className="operation-list">
+        {visible.map((s) => (
+          <article className="operation-row" key={s.id}>
+            <div>
+              <p>
+                {s.show_date}　{s.start_time.slice(0, 5)}〜{s.end_time.slice(0, 5)}　{s.screen_name}
+              </p>
+              <h3>{s.movie_title}</h3>
+              <p>
+                予約 {s.reserved_count}席　仮押さえ {s.held_count}席　個別価格{" "}
+                {Object.keys(s.prices ?? {}).length}種
+              </p>
+            </div>
+            <button className="admin-button secondary" disabled={busy} onClick={() => edit(s)}>
+              編集
+            </button>
+          </article>
+        ))}
+        {!visible.length && <p>上映回はありません。</p>}
+      </div>
+    </>
+  );
 }

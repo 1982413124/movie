@@ -35,6 +35,7 @@ export function buildPurchaseCompletion(draft, options = {}) {
     orderNum: options.orderNum ?? createOrderNum(now),
     purchaseDatetime: formatPurchaseDatetime(now),
     movieTitle: options.pricing?.movie_title ?? draft?.movieTitle ?? movieDetail.title,
+    moviePoster: draft?.moviePoster ?? null,
     posterLabel: draft?.movieTitle ?? movieDetail.title,
     screeningDatetime: `${draft?.screeningDate ?? screening.dateLabel} ${draft?.screeningTime ?? screening.label}`,
     showStartAt: draft?.screeningDate && (draft?.screeningTime ?? screening.label)

@@ -1,5 +1,7 @@
 "use client";
 
+import MenuIllustration from "./MenuIllustration";
+import "./lounge.css";
 import panelStyles from "../components/BookingSidePanel.module.css";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -9,8 +11,8 @@ import { useRouter } from "next/navigation";
 import {
   applyFoodSelectionToDraft,
   buildFoodOrder,
-  foodCategories,
-  foodHeroSlides,
+  foodCategories, foodItems,
+  foodHeroSlides as defaultSlides,
   getFoodItemsByCategory,
   updateFoodQuantity,
 } from "@/lib/foodSelection.mjs";
@@ -25,6 +27,32 @@ export default function FoodSelectionClient({ menuOnly = false }) {
   const router = useRouter();
   const rawDraft = useSessionStorageValue(draftStorageKey);
   const draft = useMemo(() => parseJson(rawDraft), [rawDraft]);
+  const [media, setMedia] = useState({ foods: {}, banners: [] });
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/cinema/catalog-images?menu=1", { signal: controller.signal, cache: "no-store" })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => { if (data?.foods && Array.isArray(data.banners)) setMedia(data); })
+      .catch(() => { /* Keep the bundled menu available offline. */ });
+    return () => controller.abort();
+  }, []);
+  const catalog = useMemo(() => media.menu?.map(row => {
+    const existing = foodItems.find(f=>f.id===row.id);
+    const category = foodCategories.find(c=>c.id===row.category || c.label===row.category);
+    return {...existing,id:row.id,name:row.name,price:row.price,
+      categoryIds:category ? [category.id] : existing?.categoryIds ?? ["recommended"],
+      sizeLabel:row.size || existing?.sizeLabel || "未登録",description:row.description ?? existing?.description,
+      allergenNote:row.allergen_info || "商品ラベルで確認",isAvailable:true};
+  }) ?? foodItems, [media.menu]);
+  const popcorn = catalog.find(item => item.id === "popcorn-salt" && item.isAvailable);
+  const foodHeroSlides = [
+    ...media.banners.map(banner => ({
+      id: "banner-" + banner.id, title: banner.title, promoLabel: "HAL CINEMA", imageSrc: banner.image_url, offer:banner.body, link:banner.link_url,
+    })),
+    ...(popcorn ? defaultSlides.map(slide => ({
+      ...slide, productName: popcorn.name, priceLabel: popcorn.price.toLocaleString("ja-JP") + "円",
+    })) : []),
+  ];
   const restoredSelection = useMemo(() => {
     const items = Array.isArray(draft?.foodItems) ? draft.foodItems : [];
     return Object.fromEntries(items.filter((item) => item?.id).map((item) => [
@@ -40,7 +68,7 @@ export default function FoodSelectionClient({ menuOnly = false }) {
   const bumpTimer = useRef(null);
   const [bumpingFoodId, setBumpingFoodId] = useState("");
   const [summaryPulseKey, setSummaryPulseKey] = useState(0);
-  const order = useMemo(() => buildFoodOrder(selection), [selection]);
+  const order = useMemo(() => buildFoodOrder(selection,catalog), [selection,catalog]);
 
   useEffect(() => {
     if (isPromoPaused || reducedMotion || foodHeroSlides.length < 2) {
@@ -54,7 +82,7 @@ export default function FoodSelectionClient({ menuOnly = false }) {
     }, 7000);
 
     return () => window.clearInterval(timer);
-  }, [isPromoPaused, reducedMotion]);
+  }, [isPromoPaused, reducedMotion, foodHeroSlides.length]);
 
   useEffect(() => () => window.clearTimeout(bumpTimer.current), []);
 
@@ -68,7 +96,7 @@ export default function FoodSelectionClient({ menuOnly = false }) {
 
   function handleQuantityChange(foodId, delta) {
     setSelection((currentSelection) => (
-      updateFoodQuantity(currentSelection ?? restoredSelection, foodId, delta)
+      updateFoodQuantity(currentSelection ?? restoredSelection, foodId, delta,catalog)
     ));
     setSummaryPulseKey((currentKey) => currentKey + 1);
 
@@ -85,7 +113,7 @@ export default function FoodSelectionClient({ menuOnly = false }) {
       return;
     }
 
-    const nextDraft = applyFoodSelectionToDraft(draft, nextSelection);
+    const nextDraft = applyFoodSelectionToDraft(draft, nextSelection,catalog);
     window.sessionStorage.setItem(draftStorageKey, JSON.stringify(nextDraft));
     router.push("/confirm");
   }
@@ -95,22 +123,31 @@ export default function FoodSelectionClient({ menuOnly = false }) {
   }
 
   return (
-    <main className="cinema-container cinema-page text-[var(--text-primary)]">
+    <main className="food-lounge cinema-container cinema-page text-[var(--text-primary)]">
       <header className="cinema-page-heading">
+        <p className="lounge-label">HAL CINEMA LOUNGE</p>
         <h1>{menuOnly ? "フードメニュー" : "フードを選ぶ"}</h1>
         <p>{menuOnly ? "ポップコーンやドリンクなどの商品と料金をご覧いただけます。ご注文は座席選択後に追加できます。" : "商品を選んで数量を指定してください。チケットのみの予約もできます。"}</p>
         {menuOnly && <Link href="/movie-now" className="cinema-text-link">映画を選んで予約する</Link>}
       </header>
       {!menuOnly && <ReservationHoldTimer draft={draft} />}
-      <FoodPromoCarousel
-        activePromoIndex={activePromoIndex}
+      {media.notices?.map(n=>{
+        const food=catalog.find(f=>f.id===n.food_id);
+        return <section key={n.id} className="border-b py-4"><h2 className="font-bold">{n.title}</h2>
+          <p>{n.body}</p>{food && <button onClick={()=>handleCategoryClick(food.categoryIds[0])}>{food.name}　{formatPrice(food.price)}</button>}
+          {n.link_url && <a href={n.link_url} target="_blank" rel="noopener noreferrer">詳しく見る</a>}</section>;
+      })}
+      {foodHeroSlides.length > 0 && <FoodPromoCarousel
+        foodHeroSlides={foodHeroSlides}
+        activePromoIndex={activePromoIndex % foodHeroSlides.length}
         onPromoSelect={setActivePromoIndex}
         setIsPromoPaused={setIsPromoPaused}
         isPromoPaused={isPromoPaused}
         reducedMotion={reducedMotion}
-      />
+      />}
       <div className="w-full">
         <FoodContentGrid
+          catalog={catalog} images={media.foods}
           menuOnly={menuOnly}
           activeCategoryId={activeCategoryId}
           bumpingFoodId={bumpingFoodId}
@@ -128,34 +165,34 @@ export default function FoodSelectionClient({ menuOnly = false }) {
   );
 }
 
-function FoodPromoCarousel({ activePromoIndex, onPromoSelect, isPromoPaused, setIsPromoPaused, reducedMotion }) {
+function FoodPromoCarousel({ foodHeroSlides, activePromoIndex, onPromoSelect, isPromoPaused, setIsPromoPaused, reducedMotion }) {
   return (
-    <section className="promo-banner-shell relative mb-8 min-h-[250px] overflow-hidden rounded-lg bg-[var(--surface-inverse)] text-white"
+    <section className="promo-banner-shell relative mb-8 overflow-hidden text-white"
       aria-label="おすすめのフード">
       {foodHeroSlides.map((slide, index) => {
         const isActive = index === activePromoIndex;
         return (
           <article key={slide.id} aria-hidden={!isActive}
-            className={`absolute inset-0 overflow-hidden transition-opacity duration-300 ${isActive ? "opacity-100" : "pointer-events-none opacity-0"}`}>
-            <div className="promo-banner-fill absolute inset-y-0 right-0 w-[64%]">
-              <Image loading="eager" src={slide.imageSrc} alt="" aria-hidden="true" fill sizes="(min-width: 1024px) 800px, 100vw" className="object-cover object-center" />
+            className={`promo-frame relative transition-opacity duration-300 ${isActive ? "opacity-100" : "pointer-events-none opacity-0"}`}>
+            <div className="promo-banner-fill">
+              <Image loading="eager" src={slide.imageSrc} unoptimized={slide.imageSrc.startsWith("/api/")} alt="" aria-hidden="true" fill sizes="(min-width: 1024px) 800px, 100vw" className="object-cover object-center" />
             </div>
-            <div className="absolute inset-0 bg-[linear-gradient(90deg,#202326_0%,#202326_30%,rgba(32,35,38,0.7)_52%,transparent_100%)]" />
-            <div className="promo-banner-inner relative z-10 max-w-[56%] px-7 pb-20 pt-7">
+            <div className="promo-banner-inner">
               <p className="text-xs font-bold text-white/80">{slide.promoLabel}</p>
               <h2 className="mt-2 text-2xl font-bold leading-snug">{slide.title}</h2>
-              <p className="mt-3 text-sm">{slide.productName}<span className="ml-4 font-mono font-bold">{slide.priceLabel}</span></p>
-              <p className="mt-2 text-sm text-white/80">{slide.offer}</p>
+              {slide.productName && <p className="mt-3 text-sm">{slide.productName}<span className="ml-4 font-mono font-bold">{slide.priceLabel}</span></p>}
+              {slide.link && isActive && <a href={slide.link} target="_blank" rel="noopener noreferrer">詳しく見る</a>}
+              {slide.offer && <p className="mt-2 text-sm text-white/80">{slide.offer}</p>}
             </div>
           </article>
         );
       })}
-      {foodHeroSlides.length > 1 ? <div className="absolute bottom-3 left-6 right-6 z-20 flex items-center justify-between gap-4">
+      {foodHeroSlides.length > 1 ? <div className="promo-actions">
         <div className="flex items-center gap-1">
           <button type="button" aria-label="前のフード広告" className="grid h-11 w-11 place-items-center rounded border border-white/40 bg-black/25 text-xl hover:bg-black/50"
             onClick={() => onPromoSelect((activePromoIndex - 1 + foodHeroSlides.length) % foodHeroSlides.length)}>‹</button>
           {foodHeroSlides.map((slide, index) => (
-            <button key={slide.id} type="button" aria-label={slide.productName + "の広告を表示"} aria-pressed={index === activePromoIndex}
+            <button key={slide.id} type="button" aria-label={(slide.productName || slide.title) + "の広告を表示"} aria-pressed={index === activePromoIndex}
               onClick={() => onPromoSelect(index)} className="grid h-11 w-11 place-items-center rounded hover:bg-white/15">
               <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full transition-colors ${index === activePromoIndex ? "bg-white" : "bg-white/40"}`} />
             </button>
@@ -170,6 +207,7 @@ function FoodPromoCarousel({ activePromoIndex, onPromoSelect, isPromoPaused, set
   );
 }
 function FoodContentGrid({
+  catalog, images,
   menuOnly,
   activeCategoryId,
   bumpingFoodId,
@@ -190,6 +228,7 @@ function FoodContentGrid({
           onCategoryClick={onCategoryClick}
         />
         <FoodRows
+          catalog={catalog} images={images}
           menuOnly={menuOnly}
           bumpingFoodId={bumpingFoodId}
           onQuantityChange={onQuantityChange}
@@ -197,6 +236,7 @@ function FoodContentGrid({
         />
       </div>
 
+      {!menuOnly && <a className="order-shortcut" href="#concession-order">注文内容を確認 <span>フード {formatPrice(order.totalPrice)} ↓</span></a>}
       {!menuOnly && <OrderSummary
           draft={draft}
           onProceed={onProceed}
@@ -211,7 +251,7 @@ function FoodContentGrid({
 function CategoryTabs({ activeCategoryId, onCategoryClick }) {
   return (
     <nav
-      className="flex gap-2 overflow-x-auto border-y border-[var(--border-subtle)] py-4"
+      className="category-tabs"
       aria-label="フードカテゴリ"
     >
       {foodCategories.map((category) => {
@@ -223,12 +263,6 @@ function CategoryTabs({ activeCategoryId, onCategoryClick }) {
             type="button"
             aria-pressed={isActive}
             onClick={() => onCategoryClick(category.id)}
-            className={[
-              "shrink-0 border px-4 py-3 text-sm font-black transition-colors",
-              isActive
-                ? "border-[var(--border-strong)] bg-[var(--button-bg)] text-white"
-                : "border-[var(--border-subtle)] bg-[var(--surface-bg)] text-[var(--text-secondary)] hover:bg-[var(--surface-muted)]",
-            ].join(" ")}
           >
             {category.label}
           </button>
@@ -238,20 +272,17 @@ function CategoryTabs({ activeCategoryId, onCategoryClick }) {
   );
 }
 
-function FoodRows({ bumpingFoodId, onQuantityChange, selection, menuOnly }) {
+function FoodRows({ catalog, images, bumpingFoodId, onQuantityChange, selection, menuOnly }) {
   return (
     <div className="space-y-8">
       {foodCategories.map((category) => (
         <section
           key={category.id}
           id={`food-row-${category.id}`}
-          className="scroll-mt-28"
+          className="menu-section"
         >
           <div className="mb-4 flex items-center justify-between gap-4">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-wide text-[var(--text-muted)]">
-                Menu
-              </p>
               <h2 className="mt-1 text-2xl font-black text-[var(--text-primary)]">
                 {category.label}
               </h2>
@@ -263,12 +294,12 @@ function FoodRows({ bumpingFoodId, onQuantityChange, selection, menuOnly }) {
             id={`food-rail-${category.id}`}
             className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
           >
-            {getFoodItemsByCategory(category.id).map((item) => (
+            {getFoodItemsByCategory(category.id,catalog).map((item) => (
               <FoodCard
                 menuOnly={menuOnly}
                 key={`${category.id}-${item.id}`}
                 isBumping={bumpingFoodId === item.id}
-                item={item}
+                item={images[item.id] ? { ...item, imageSrc: images[item.id] } : item}
                 onQuantityChange={onQuantityChange}
                 quantity={menuOnly ? 0 : selection[item.id] ?? 0}
               />
@@ -286,7 +317,8 @@ function FoodCard({ isBumping, item, onQuantityChange, quantity, menuOnly }) {
   return (
     <article
       className={[
-        `relative grid min-h-[330px] snap-start ${item.imageSrc ? "grid-rows-[150px_1fr]" : "grid-rows-1"} overflow-hidden border border-[var(--border-subtle)] bg-[var(--surface-bg)] shadow-sm transition-[transform,box-shadow,border-color] duration-200 hover:border-[var(--border-subtle)] hover:shadow-sm`,
+        "food-item",
+        quantity > 0 ? "picked" : "",
         isBumping ? "is-bumping" : "",
       ].join(" ")}
     >
@@ -296,27 +328,19 @@ function FoodCard({ isBumping, item, onQuantityChange, quantity, menuOnly }) {
         </span>
       ) : null}
 
-      {item.imageSrc ? (
-        <div className="relative overflow-hidden bg-[var(--surface-bg)]">
+      <div className="menu-photo" data-product={item.id}>
+        {item.imageSrc ?
           <Image
             src={item.imageSrc}
-            alt={`${item.name}の商品イメージ`}
+            unoptimized={item.imageSrc.startsWith("/api/")}
+            alt={item.name + "の商品イメージ"}
             fill
-            sizes="260px"
-            className="object-cover object-[70%_50%]"
-          />
-          <span className="rounded-lg absolute left-3 top-3 z-10 w-fit border border-[var(--border-subtle)] bg-[var(--surface-bg)]/90 px-3 py-1 text-[10px] font-semibold text-[var(--text-primary)]">
-            {item.badge}
-          </span>
-        </div>
-      ) : null}
-
+            sizes="(max-width: 640px) 96vw, 420px"
+            className="object-cover"
+          /> : <MenuIllustration id={item.id} />}
+        {item.badge && <span className="food-tag">{item.badge}</span>}
+      </div>
       <div className="flex flex-col p-4">
-        {!item.imageSrc ? (
-          <span className="mb-5 w-fit border border-[var(--border-subtle)] px-3 py-1 text-[10px] font-semibold text-[var(--text-secondary)]">
-            {item.badge}
-          </span>
-        ) : null}
         <h3 className="text-lg font-semibold leading-tight text-[var(--text-primary)]">
           {item.name}
         </h3>
@@ -343,7 +367,7 @@ function FoodCard({ isBumping, item, onQuantityChange, quantity, menuOnly }) {
           <p className="font-mono text-xl font-semibold text-[var(--text-primary)]">
             {formatPrice(item.price)}
           </p>
-          {!menuOnly && <div className="rounded-lg grid grid-cols-[44px_28px_44px] items-center border border-[var(--border-subtle)] bg-[var(--surface-bg)]">
+          {!menuOnly && <div className="quantity-stepper">
             <button
               type="button"
               aria-label={item.name + "を減らす"}
@@ -383,7 +407,7 @@ function OrderSummary({ draft, onProceed, onSkip, order, summaryPulseKey }) {
   const pickup = getFoodPickupWindow(showStartAt);
 
   return (
-    <aside className={"lg:sticky lg:top-28 lg:h-fit" + " " + panelStyles.panel}>
+    <aside id="concession-order" tabIndex={-1} className={"lg:sticky lg:top-28 lg:h-fit" + " " + panelStyles.panel}>
       <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-bg)] p-6 shadow-sm">
         <p className="text-[10px] font-black uppercase tracking-wide text-[var(--text-muted)]">
           注文内容
@@ -486,8 +510,8 @@ function SummaryRow({ label, value, large = false, pulse = false }) {
 
 function EmptyFoodSelection() {
   return (
-    <main className="mx-auto grid min-h-[70vh] max-w-2xl place-items-center px-4 py-12 text-[var(--text-primary)]">
-      <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-bg)] p-8 text-center shadow-sm">
+    <main className="cinema-container">
+      <section className="booking-message">
         <p className="text-[10px] font-black uppercase tracking-wide text-[var(--text-muted)]">
           Food Selection
         </p>
@@ -497,7 +521,7 @@ function EmptyFoodSelection() {
         </p>
         <Link
           href="/seats"
-          className="mt-6 inline-flex bg-[var(--button-bg)] px-5 py-4 text-sm font-black text-white transition-colors hover:bg-[var(--button-hover)]"
+          className="cinema-button mt-6"
         >
           座席選択へ
         </Link>
