@@ -13,22 +13,9 @@ export default function PaymentPanel({
   ready = true,
 }) {
   return (
-    <aside className={"rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-bg)] p-6 shadow-sm md:sticky md:top-28 md:h-fit" + " " + panelStyles.panel}>
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-[10px] font-black uppercase tracking-wide text-[var(--text-muted)]">
-            支払い
-          </p>
-          <h2 className="mt-2 text-xl   uppercase text-[var(--text-primary)]">
-            {ready && totalPrice === 0 ? "お支払いはありません" : "お支払い方法を選択"}
-          </h2>
-        </div>
-        <p className="font-mono text-lg font-semibold text-[var(--text-primary)]">
-          {formatPrice(totalPrice)}
-        </p>
-      </div>
-
-      {totalPrice > 0 && <div className="mt-6 grid gap-3 sm:grid-cols-2">
+    <aside className={panelStyles.panel}>
+      <h2 className="text-xl">{ready && totalPrice === 0 ? "お支払いはありません" : "お支払い方法"}</h2>
+      {totalPrice > 0 && <div className="my-3 grid gap-2">
         {methods.map((method) => (
           <PaymentMethodButton
             key={method.id}
@@ -39,6 +26,7 @@ export default function PaymentPanel({
         ))}
       </div>}
 
+      <div className="booking-total"><span>お支払い合計</span><strong>{formatPrice(totalPrice)}</strong></div>
       <p
         aria-live="polite"
         className={`mt-4 min-h-5 text-sm ${
@@ -60,7 +48,7 @@ export default function PaymentPanel({
 
       <Link
         href="/food"
-        className="mt-3 block w-full border border-[var(--border-subtle)] px-5 py-4 text-center text-sm font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-muted)]"
+        className="mt-3 block w-full border border-[var(--border-subtle)] px-5 py-2 text-center text-sm font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-muted)]"
       >
         フード選択へ戻る
       </Link>
@@ -75,7 +63,7 @@ function PaymentMethodButton({ isSelected, method, onSelect }) {
       aria-pressed={isSelected}
       onClick={() => onSelect(method.id)}
       className={[
-        "min-h-24 border p-4 text-left transition-colors",
+        "flex flex-wrap justify-between items-center gap-1 border text-left transition-colors",
         isSelected
           ? "border-[var(--selection-border)] bg-[var(--selection-bg)] text-[var(--selection-text)]"
           : "border-[var(--border-subtle)] bg-[var(--surface-bg)] hover:bg-[var(--surface-muted)]",
@@ -89,7 +77,7 @@ function PaymentMethodButton({ isSelected, method, onSelect }) {
         {isSelected && <span aria-hidden="true">✓ </span>}{method.label}
       </span>
       <span
-        className={`mt-2 block text-xs leading-5 ${
+        className={`block text-xs leading-5 ${
           isSelected ? "text-[var(--selection-text)]" : "text-[var(--text-muted)]"
         }`}
       >

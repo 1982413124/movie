@@ -9,6 +9,7 @@ import { changeSeatHold, formatHoldRemaining, prepareHoldSession, seatHoldStatus
 import { useSeatHoldClock } from "@/lib/use-seat-hold-clock";
 import { useToastError } from "@/lib/use-toast-error";
 import ReservationStepper from "../components/ReservationStepper";
+import { HoldCountdown } from "../components/ReservationHoldTimer";
 import MovieSummary from "./MovieSummary";
 import OrderPanel from "./OrderPanel";
 import SeatMap from "./SeatMap";
@@ -143,22 +144,20 @@ function Selection() {
   const inspected = data.seats.find(seat => seat.id === inspectedSeatId);
   const inspectedHeld = inspected && seatHoldStatus(inspected, now) === "held";
   const expired = !selected.length && data.seats.some(seat => seat.held_by_me && seat.hold_expires_at);
-  const notice = <div className="mt-4 rounded border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-3 text-sm">
-    {remaining > 0 ? <><p className="font-bold">座席を仮押さえしています</p><p role="timer" aria-live="off" className="mt-1 font-mono text-lg font-bold tabular-nums text-[var(--accent)]">残り {formatHoldRemaining(remaining)}</p><p className="mt-1 text-xs text-[var(--text-secondary)]">時間内に予約を完了してください。席の追加や再読み込みで期限は延長されません。</p></>
-      : <p role="status">{expired ? "仮押さえ期限が切れました。座席を選び直してください。" : "座席を選ぶと10分間仮押さえします。"}</p>}
-  </div>;
-  return <><ReservationStepper currentStep={2} movieId={data.movie.id} showingId={data.showing.id} /><main className="seat-room cinema-container grid items-start gap-6 py-8 text-[var(--text-primary)] md:grid-cols-[minmax(0,1fr)_320px]">
-    <section className="min-w-0 rounded-lg overflow-hidden border border-[var(--border-subtle)] bg-[var(--surface-bg)] shadow-sm">
-      <MovieSummary movie={data.movie} availableSeats={data.seats.filter(seat => ["available", "selected"].includes(seatHoldStatus(seat, now))).length} selectedScreening={selectedScreening} />
-      {inspected && <div className="mx-6 mt-5 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950">
+  return <><ReservationStepper currentStep={2} movieId={data.movie.id} showingId={data.showing.id} />
+    {remaining > 0 ? <HoldCountdown remaining={remaining} /> :
+      <p className="hold-clock">{started ? "この上映回の予約受付は終了しました。" : "座席を選ぶと10分間仮押さえします。"}</p>}
+    <main className="seat-room cinema-container booking-layout">
+    <section className="min-w-0 bg-[var(--surface-bg)]">
+      {inspected && <div className="mx-6 mt-5 rounded border border-amber-300 bg-amber-50 p-4 text-amber-950">
         <p role="status" className="text-sm font-semibold">{inspected.seat_label}：{inspectedHeld ? "この座席は現在、他のユーザーが仮押さえしています。" : inspected.reserved ? "この座席は予約済みです。" : "この座席の仮押さえは解除されました。座席表から選択できます。"}</p>
         {inspectedHeld && <p role="timer" aria-live="off" className="mt-2 font-mono text-xl font-bold tabular-nums">残り {formatHoldRemaining(secondsRemaining(inspected.hold_expires_at, now))}</p>}
       </div>}
-      <SeatMap seatRows={seatRows} selectedSeatIds={selectedSeatIds} selectedScreening={selectedScreening} onSeatClick={selectSeat} disabled={busy || started} />
+      <SeatMap seatRows={seatRows} selectedSeatIds={selectedSeatIds} selectedScreening={selectedScreening} onSeatClick={selectSeat} started={started} disabled={busy || started} />
     </section>
-    <OrderPanel movieId={data.movie.id} availableTicketTypes={data.ticket_types} holdNotice={notice} error={started ? "この上映回の予約受付は終了しました。" : error}
+    <OrderPanel movieId={data.movie.id} availableTicketTypes={data.ticket_types} summary={<MovieSummary movie={data.movie} availableSeats={data.seats.filter(seat => ["available", "selected"].includes(seatHoldStatus(seat, now))).length} selectedScreening={selectedScreening} />} expired={expired} error={started ? "この上映回の予約受付は終了しました。" : error}
       isProceedDisabled={busy || started} onProceed={proceed} onTicketQuantityChange={(id, delta) => { if (!busy) setTicketCounts(current => ({ ...current, [id]: Math.max(0, (current[id] || 0) + delta) })); }}
-      selectedScreening={selectedScreening} selectedSeatIds={selected.map(seat => seat.seat_label)} ticketCounts={ticketCounts} ticketSelection={ticketSelection} />
+      selectedSeatIds={selected.map(seat => seat.seat_label)} ticketCounts={ticketCounts} ticketSelection={ticketSelection} />
   </main></>;
 }
 

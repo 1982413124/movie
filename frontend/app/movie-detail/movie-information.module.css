@@ -18,12 +18,7 @@
 .officialSite a { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; color: var(--accent); font-size: 14px; font-weight: 700; }
 .officialSite svg { width: 16px; height: 16px; }
 .siteUrl { max-width: 100%; color: var(--text-secondary); font-size: 12px; overflow-wrap: anywhere; }
-.trailer { position: relative; width: 100%; max-width: 880px; aspect-ratio: 16 / 9; border-radius: 12px; background: #171717; }
-.screen { background: #101518; color: white; width: min(94vw, 90svh, 860px); min-width: min(240px,94vw); margin: auto; padding: 0 12px 4px; border-radius: 12px; }
-.screen::backdrop { background: #040809cc; }
-.screen form { display: flex; justify-content: flex-end; }
-.screen button { min-height:44px; cursor:pointer; }
-.screen aside { width: 100%; }
+.trailer { position: relative; width: 100%; max-width: 880px; aspect-ratio: 16 / 9; background: #171717; }
 .playButton { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; width: 100%; height: 100%; border: 0; border-radius: inherit; overflow: hidden; cursor: pointer; color: white; }
 .trailerPoster { object-fit: contain; }
 .trailerShade { position: absolute; inset: 0; background: linear-gradient(180deg, #00000024, #00000050); }

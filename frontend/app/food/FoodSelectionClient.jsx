@@ -2,6 +2,7 @@
 
 import MenuIllustration from "./MenuIllustration";
 import "./lounge.css";
+import { formatCinemaDate } from "@/lib/cinemaDate.mjs";
 import panelStyles from "../components/BookingSidePanel.module.css";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -123,45 +124,46 @@ export default function FoodSelectionClient({ menuOnly = false }) {
   }
 
   return (
-    <main className="food-lounge cinema-container cinema-page text-[var(--text-primary)]">
-      <header className="cinema-page-heading">
-        <p className="lounge-label">HAL CINEMA LOUNGE</p>
-        <h1>{menuOnly ? "フードメニュー" : "フードを選ぶ"}</h1>
-        <p>{menuOnly ? "ポップコーンやドリンクなどの商品と料金をご覧いただけます。ご注文は座席選択後に追加できます。" : "商品を選んで数量を指定してください。チケットのみの予約もできます。"}</p>
-        {menuOnly && <Link href="/movie-now" className="cinema-text-link">映画を選んで予約する</Link>}
-      </header>
+    <>
       {!menuOnly && <ReservationHoldTimer draft={draft} />}
-      {media.notices?.map(n=>{
-        const food=catalog.find(f=>f.id===n.food_id);
-        return <section key={n.id} className="border-b py-4"><h2 className="font-bold">{n.title}</h2>
-          <p>{n.body}</p>{food && <button onClick={()=>handleCategoryClick(food.categoryIds[0])}>{food.name}　{formatPrice(food.price)}</button>}
-          {n.link_url && <a href={n.link_url} target="_blank" rel="noopener noreferrer">詳しく見る</a>}</section>;
-      })}
-      {foodHeroSlides.length > 0 && <FoodPromoCarousel
-        foodHeroSlides={foodHeroSlides}
-        activePromoIndex={activePromoIndex % foodHeroSlides.length}
-        onPromoSelect={setActivePromoIndex}
-        setIsPromoPaused={setIsPromoPaused}
-        isPromoPaused={isPromoPaused}
-        reducedMotion={reducedMotion}
-      />}
-      <div className="w-full">
-        <FoodContentGrid
-          catalog={catalog} images={media.foods}
-          menuOnly={menuOnly}
-          activeCategoryId={activeCategoryId}
-          bumpingFoodId={bumpingFoodId}
-          draft={draft}
-          onCategoryClick={handleCategoryClick}
-          onProceed={() => handleProceed(selection)}
-          onQuantityChange={handleQuantityChange}
-          onSkip={() => handleProceed({})}
-          order={order}
-          selection={selection}
-          summaryPulseKey={summaryPulseKey}
-        />
-      </div>
-    </main>
+      <main className="food-lounge cinema-container cinema-page text-[var(--text-primary)]">
+        <header className="cinema-page-heading">
+          <h1>{menuOnly ? "フードメニュー" : "フードを選ぶ"}</h1>
+          {menuOnly && <p>ご注文は座席選択後に追加できます。</p>}
+          {menuOnly && <Link href="/movie-now" className="cinema-text-link">映画を選んで予約する</Link>}
+        </header>
+        {media.notices?.map(n=>{
+          const food=catalog.find(f=>f.id===n.food_id);
+          return <section key={n.id} className="border-b py-4"><h2 className="font-bold">{n.title}</h2>
+            <p>{n.body}</p>{food && <button onClick={()=>handleCategoryClick(food.categoryIds[0])}>{food.name}　{formatPrice(food.price)}</button>}
+            {n.link_url && <a href={n.link_url} target="_blank" rel="noopener noreferrer">詳しく見る</a>}</section>;
+        })}
+        {foodHeroSlides.length > 0 && <FoodPromoCarousel
+          foodHeroSlides={foodHeroSlides}
+          activePromoIndex={activePromoIndex % foodHeroSlides.length}
+          onPromoSelect={setActivePromoIndex}
+          setIsPromoPaused={setIsPromoPaused}
+          isPromoPaused={isPromoPaused}
+          reducedMotion={reducedMotion}
+        />}
+        <div className="w-full">
+          <FoodContentGrid
+            catalog={catalog} images={media.foods}
+            menuOnly={menuOnly}
+            activeCategoryId={activeCategoryId}
+            bumpingFoodId={bumpingFoodId}
+            draft={draft}
+            onCategoryClick={handleCategoryClick}
+            onProceed={() => handleProceed(selection)}
+            onQuantityChange={handleQuantityChange}
+            onSkip={() => handleProceed({})}
+            order={order}
+            selection={selection}
+            summaryPulseKey={summaryPulseKey}
+          />
+        </div>
+      </main>
+    </>
   );
 }
 
@@ -178,9 +180,9 @@ function FoodPromoCarousel({ foodHeroSlides, activePromoIndex, onPromoSelect, is
               <Image loading="eager" src={slide.imageSrc} unoptimized={slide.imageSrc.startsWith("/api/")} alt="" aria-hidden="true" fill sizes="(min-width: 1024px) 800px, 100vw" className="object-cover object-center" />
             </div>
             <div className="promo-banner-inner">
-              <p className="text-xs font-bold text-white/80">{slide.promoLabel}</p>
+              {slide.promoLabel !== "Food Pre-Order" && <p className="text-xs font-bold text-white/80">{slide.promoLabel}</p>}
               <h2 className="mt-2 text-2xl font-bold leading-snug">{slide.title}</h2>
-              {slide.productName && <p className="mt-3 text-sm">{slide.productName}<span className="ml-4 font-mono font-bold">{slide.priceLabel}</span></p>}
+              {slide.productName && <p className="mt-1 text-sm">{slide.productName}<span className="ml-4 font-mono font-bold">{slide.priceLabel}</span></p>}
               {slide.link && isActive && <a href={slide.link} target="_blank" rel="noopener noreferrer">詳しく見る</a>}
               {slide.offer && <p className="mt-2 text-sm text-white/80">{slide.offer}</p>}
             </div>
@@ -221,7 +223,7 @@ function FoodContentGrid({
   summaryPulseKey,
 }) {
   return (
-    <div className={`grid w-full gap-8 ${menuOnly ? "" : "lg:grid-cols-[minmax(0,1fr)_340px]"}`}>
+    <div className={`w-full ${menuOnly ? "" : "booking-layout"}`}>
       <div className="min-w-0 space-y-8">
         <CategoryTabs
           activeCategoryId={activeCategoryId}
@@ -292,7 +294,7 @@ function FoodRows({ catalog, images, bumpingFoodId, onQuantityChange, selection,
 
           <div
             id={`food-rail-${category.id}`}
-            className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+            className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 min-[1600px]:grid-cols-4"
           >
             {getFoodItemsByCategory(category.id,catalog).map((item) => (
               <FoodCard
@@ -323,7 +325,7 @@ function FoodCard({ isBumping, item, onQuantityChange, quantity, menuOnly }) {
       ].join(" ")}
     >
       {quantity > 0 ? (
-        <span className="selected-badge absolute right-3 top-3 z-20 grid h-8 min-w-8 place-items-center rounded-full bg-[var(--button-bg)] px-2 font-mono text-sm font-black text-white shadow-sm">
+        <span className="selected-badge absolute right-3 top-3 z-20 grid h-8 min-w-8 place-items-center rounded-[2px] bg-[var(--accent)] px-2 text-sm font-bold text-white">
           {quantity}
         </span>
       ) : null}
@@ -407,43 +409,9 @@ function OrderSummary({ draft, onProceed, onSkip, order, summaryPulseKey }) {
   const pickup = getFoodPickupWindow(showStartAt);
 
   return (
-    <aside id="concession-order" tabIndex={-1} className={"lg:sticky lg:top-28 lg:h-fit" + " " + panelStyles.panel}>
-      <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-bg)] p-6 shadow-sm">
-        <p className="text-[10px] font-black uppercase tracking-wide text-[var(--text-muted)]">
-          注文内容
-        </p>
-        <h2 className="mt-2 text-2xl font-semibold text-[var(--text-primary)]">
-          ご注文の合計
-        </h2>
-        <p className="mt-3 text-sm leading-6 text-[var(--text-muted)]">
-          選ばなくても支払いへ進めます。選んだ商品は購入内容に追加されます。
-        </p>
-
-        <dl className="mt-5 space-y-3 border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-4 text-sm">
-          <ReservationRow label="作品" value={draft.movieTitle ?? "作品名未設定"} />
-          <ReservationRow label="日時" value={`${draft.screeningDate ?? "--"} ${draft.screeningTime ?? "--"}`} />
-          <ReservationRow label="スクリーン" value={draft.screenName ?? "--"} />
-          <ReservationRow label="座席" value={(draft.seatLabels ?? draft.seatIds)?.join(", ") || "--"} />
-        </dl>
-
-        <div className="mt-4 border-l-4 border-[var(--danger)] bg-[var(--selection-soft)] p-4 text-sm leading-6 text-[var(--text-secondary)]">
-          <p className="font-bold text-[var(--text-primary)]">受取時間 {pickup.timeLabel}</p>
-          <p>受取場所 {pickup.locationLabel}</p>
-        </div>
-
-        <div className="mt-6 divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
-          <SummaryRow label="チケット" value={formatPrice(ticketTotalPrice)} />
-          <SummaryRow label={`フード ${order.totalQuantity}点`} value={formatPrice(order.totalPrice)} />
-          <SummaryRow
-            key={`total-${summaryPulseKey}`}
-            label="合計"
-            value={formatPrice(totalPrice)}
-            large
-            pulse
-          />
-        </div>
-
-        <div aria-live="polite" aria-atomic="true" className="mt-5 min-h-20 space-y-2">
+    <aside id="concession-order" tabIndex={-1} className={panelStyles.panel}>
+        <h2 className="text-xl font-semibold">注文内容</h2>
+        <div aria-live="polite" aria-atomic="true" className="my-3 space-y-2">
           {order.items.length > 0 ? (
             order.items.map((item) => (
               <div key={item.id} className="flex justify-between gap-3 text-sm">
@@ -462,22 +430,42 @@ function OrderSummary({ draft, onProceed, onSkip, order, summaryPulseKey }) {
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={onProceed}
-          className="mt-6 w-full bg-[var(--button-bg)] px-5 py-4 text-sm font-semibold tracking-[0.12em] text-white transition-colors hover:bg-[var(--button-hover)]"
-        >
-          支払いへ進む
-        </button>
+        {order.items.length > 0 && <div className="my-3 text-sm text-[var(--text-secondary)]">
+          <p>受取時間 {pickup.timeLabel}</p>
+          <p>受取場所 {pickup.locationLabel}</p>
+        </div>}
+        <div className="my-3 border-y border-[var(--border-subtle)]">
+          <SummaryRow label="チケット" value={formatPrice(ticketTotalPrice)} />
+          <SummaryRow label={`フード ${order.totalQuantity}点`} value={formatPrice(order.totalPrice)} />
+          <SummaryRow
+            key={`total-${summaryPulseKey}`}
+            label="合計"
+            value={formatPrice(totalPrice)}
+            large
+            pulse
+          />
+        </div>
 
         <button
           type="button"
-          onClick={onSkip}
-          className="mt-3 w-full border border-[var(--border-subtle)] px-5 py-4 text-sm font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-muted)]"
+          onClick={order.totalQuantity ? onProceed : onSkip}
+          className="cinema-button w-full"
         >
-          今回は注文しない
+          {order.totalQuantity ? "支払いへ進む" : "フードを注文せず支払いへ"}
         </button>
-      </div>
+        {order.totalQuantity > 0 && <button type="button" onClick={onSkip} className="cinema-text-link w-full justify-center">
+          今回は注文しない
+        </button>}
+        <dl className="my-3 space-y-1 text-sm">
+          <ReservationRow label="作品" value={draft.movieTitle ?? "作品名未設定"} />
+          <ReservationRow label="日時" value={<>
+            {draft.screeningDate && formatCinemaDate(draft.screeningDate, true)}<br />
+            {draft.screeningTime}{draft.endTime && " ～ " + (draft.endDayOffset ? "翌" : "") + draft.endTime}
+          </>} />
+          <ReservationRow label="スクリーン" value={draft.screenName ?? "--"} />
+          <ReservationRow label="座席" value={(draft.seatLabels ?? draft.seatIds)?.join(", ") || "--"} />
+        </dl>
+
     </aside>
   );
 }
@@ -493,12 +481,12 @@ function ReservationRow({ label, value }) {
 
 function SummaryRow({ label, value, large = false, pulse = false }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-4">
+    <div className="flex items-center justify-between gap-4 py-2">
       <span className="text-sm text-[var(--text-muted)]">{label}</span>
       <span
         className={[
           "text-right font-mono font-semibold text-[var(--text-primary)]",
-          large ? "text-xl font-black" : "text-lg",
+          large ? "text-2xl font-bold" : "text-base",
           pulse ? "food-summary-pulse" : "",
         ].join(" ")}
       >

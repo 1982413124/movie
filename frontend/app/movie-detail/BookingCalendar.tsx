@@ -47,6 +47,7 @@ export default function BookingCalendar({ selectedDate, today, dates, disabled, 
 
   useEffect(() => {
     if (!isOpen) return;
+    dialog.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
     dialog.current?.querySelector<HTMLButtonElement>('[data-date="' + focusedDate + '"]')?.focus();
   }, [isOpen, focusedDate]);
 
@@ -93,6 +94,18 @@ export default function BookingCalendar({ selectedDate, today, dates, disabled, 
   return (
     <div ref={wrapper} className={styles.calendarWrapper}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setIsOpen(false); }}>
+      {today && <div className={styles.week} role="group" aria-label="直近7日間">
+        {Array.from({ length: 7 }, (_, offset) => {
+          const date = addCinemaDays(today, offset);
+          const { month, day, weekday, dayLabel } = cinemaDateParts(date);
+          const available = dateMap.get(date)?.selectable;
+          return <button key={date} type="button" data-day={weekday} aria-pressed={date === selectedDate}
+            disabled={disabled || !available} onClick={() => onSelect(date)}>
+            <strong>{month}/{day}（{dayLabel}）</strong>
+            <small>{!offset && "本日"}{!available && (!offset ? "・上映なし" : "上映なし")}</small>
+          </button>;
+        })}
+      </div>}
       <span className={styles.fieldLabel} id={id + "-label"}>鑑賞日</span>
       <button ref={trigger} type="button" className={styles.dateTrigger} disabled={disabled || !enabledDates.length}
         aria-haspopup="dialog" aria-expanded={isOpen} aria-controls={isOpen ? id : undefined}

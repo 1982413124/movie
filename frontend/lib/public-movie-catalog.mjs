@@ -32,6 +32,7 @@ export function toMovieCard(movie, showings = [], now = new Date()) {
     backdrop: movie.backdrop_image || "", synopsis: movie.synopsis || "", nextDate, nextTimes,
     imageSrc: movie.poster_image || "", imageAlt: `${movie.title}のポスター`, ageRating: movie.age_rating || "",
     formats: [...new Set(future.flatMap(s => "presentation_type" in s && s.presentation_type === "subtitled" ? ["字幕"] : "presentation_type" in s && s.presentation_type === "dubbed" ? ["吹替"] : []))],
+    isShowing: movie.status === "NOW_SHOWING" && ((movie.showing_count ?? 0) > 0 || future.length > 0),
     releaseStatus: releaseStatuses[movie.status], format: null, timeBand: timeBands[0] ?? null, timeBands,
     isToday: future.some(showing => showing.show_date === cinemaToday(now)), foodPreorder: future.length > 0,
     detailHref, bookingHref: future.length ? detailHref : undefined,

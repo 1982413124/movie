@@ -1,6 +1,6 @@
 "use client";
 
-import MoviePosterCard from "./MoviePosterCard";
+import { MovieGrid } from "./MoviePosterCard";
 import { useMemo, useState } from "react";
 
 import type { MovieCardData } from "../data/movieCatalog";
@@ -16,14 +16,19 @@ export default function MovieDiscovery({
   initialQuery?: string;
   initialRelease?: ReleaseFilter;
 }) {
-  const [query, setQuery] = useState(initialQuery);
-  const [releaseStatus, setReleaseStatus] = useState<ReleaseFilter>(initialRelease);
-  const [genre, setGenre] = useState("all");
-  const [format, setFormat] = useState("all");
-  const [timeBand, setTimeBand] = useState<TimeFilter>("all");
-  const [todayOnly, setTodayOnly] = useState(false);
-  const [foodOnly, setFoodOnly] = useState(false);
+  const [restored] = useState(() => {
+    const saved = typeof window !== "undefined" && history.state?.cinemaGrid?.filter;
+    return saved && typeof saved === "object" ? saved : null;
+  });
+  const [query, setQuery] = useState<string>(restored?.query ?? initialQuery);
+  const [releaseStatus, setReleaseStatus] = useState<ReleaseFilter>(restored?.releaseStatus ?? initialRelease);
+  const [genre, setGenre] = useState<string>(restored?.genre ?? "all");
+  const [format, setFormat] = useState<string>(restored?.format ?? "all");
+  const [timeBand, setTimeBand] = useState<TimeFilter>(restored?.timeBand ?? "all");
+  const [todayOnly, setTodayOnly] = useState<boolean>(restored?.todayOnly ?? false);
+  const [foodOnly, setFoodOnly] = useState<boolean>(restored?.foodOnly ?? false);
   const { movies, loading, error, reload } = useMovieCatalog();
+  const filter = { query, releaseStatus, genre, format, timeBand, todayOnly, foodOnly };
   const genres = useMemo(() => Array.from(new Set(movies.map((movie) => movie.genre))), [movies]);
 
   const filteredMovies = useMemo(() => {
@@ -33,7 +38,8 @@ export default function MovieDiscovery({
       const matchesQuery =
         !normalizedQuery ||
         `${movie.title} ${movie.genre}`.toLocaleLowerCase("ja-JP").includes(normalizedQuery);
-      const matchesRelease = releaseStatus === "all" || (releaseStatus === "jp" ? Boolean(movie.jpPosition)
+      const matchesRelease = releaseStatus === "all" || (releaseStatus === "jp" ? movie.jpPosition !== null
+        : releaseStatus === "showing" ? movie.isShowing
         : releaseStatus === "video" ? movie.previewKeys.length > 0
         : releaseStatus === "upcoming" ? movie.jpUpcoming
         : releaseStatus === "localFuture" ? movie.releaseStatus === "upcoming" : movie.releaseStatus === releaseStatus);
@@ -60,11 +66,7 @@ export default function MovieDiscovery({
 
   return (
     <>
-      <div className="film-tabs" role="group" aria-label="作品の分類">
-        {([["all","すべて"],["showing","当館で上映中"],["localFuture","当館の上映予定"],["jp","日本公開中"],["upcoming","日本公開予定"],["video","予告編"]] as const).map(([key,label]) =>
-          <button key={key} aria-pressed={releaseStatus === key} onClick={() => setReleaseStatus(key)}>{label}</button>)}
-      </div>
-      <section aria-label="作品の検索条件" className="film-filters cinema-card p-5 sm:p-7">
+      <section aria-label="作品の検索条件" className="film-filters cinema-card p-4 sm:p-5">
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_repeat(2,minmax(160px,0.5fr))]">
           <label className="block">
             <span className="text-sm font-bold">作品名・キーワード</span>
@@ -119,17 +121,15 @@ export default function MovieDiscovery({
         </div>
       </section>
 
-      <div className="mt-8 flex items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
+      <div className="my-5">
         <p role="status" aria-live="polite" className="text-sm font-bold">{loading ? "作品を読み込んでいます…" : error ? "作品を取得できませんでした" : `${filteredMovies.length}作品が見つかりました`}</p>
-        <p className="text-xs text-[var(--text-muted)]">作品を選んで日時・空席を確認</p>
+
       </div>
 
       {loading ? null : error ? (
         <section role="alert" className="cinema-card mt-6 p-6"><p>{error}</p><button onClick={reload} className="cinema-button mt-4">再試行</button></section>
       ) : filteredMovies.length > 0 ? (
-        <div className="mt-6 grid gap-6 lg:grid-cols-2">
-          {filteredMovies.map((movie) => <MoviePosterCard key={movie.id} movie={movie} heading="h2" />)}
-        </div>
+        <MovieGrid key={JSON.stringify(filter)} filter={filter} movies={filteredMovies} />
       ) : (
         <section className="cinema-card cinema-feedback mt-6 py-12 text-center">
           <h2 className="text-xl font-black">条件に合う作品がありません</h2>

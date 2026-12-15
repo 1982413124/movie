@@ -4,7 +4,8 @@ import Link from "next/link";
 import CampaignHeader from "../components/CampaignHeader";
 import { useRouter } from "next/navigation";
 import type { ChangeEvent, FormEvent } from "react";
-import { useState } from "react";
+import { use, useState } from "react";
+import { seatAuthLinks, type AuthPageProps } from "@/lib/seatAuth";
 import { useToastError } from "@/lib/use-toast-error";
 
 type StoredAccount = {
@@ -16,7 +17,8 @@ type StoredAccount = {
   nickname: string;
 };
 
-export default function LoginPage() {
+export default function LoginPage({ searchParams }: AuthPageProps) {
+  const links = seatAuthLinks(use(searchParams));
   const router = useRouter();
 
   const [form, setForm] = useState({
@@ -123,7 +125,8 @@ export default function LoginPage() {
       window.localStorage.setItem("movieAccounts", JSON.stringify(accounts));
       window.localStorage.setItem("movieCurrentUserEmail", currentEmail);
 
-      router.push("/mypage");
+      if (links.seats) router.replace(links.seats);
+      else router.push("/mypage");
     } catch {
       setErrorMessage("通信エラーが発生しました。");
       setIsSubmitting(false);
@@ -145,7 +148,9 @@ export default function LoginPage() {
                 HAL CINEMA MEMBER
               </p>
               <p className="mt-3 text-sm leading-6 text-[var(--text-secondary)]">
-                メールアドレスとパスワードを入力してください。
+                {links.seats
+                  ? "座席を選ぶには、ログインまたは新規登録が必要です。"
+                  : "メールアドレスとパスワードを入力してください。"}
               </p>
             </div>
 
@@ -207,7 +212,7 @@ export default function LoginPage() {
 
             <div className="border-t border-[var(--border-soft)] px-7 py-5 text-center">
               <Link
-                href="/register"
+                href={links.register}
                 className="text-sm font-bold text-[var(--text-secondary)] underline underline-offset-4 transition hover:text-[var(--text-primary)]"
               >
                 会員登録はこちら

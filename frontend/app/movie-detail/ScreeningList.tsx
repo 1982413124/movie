@@ -13,7 +13,7 @@ export default function ScreeningList({ dateId, screenings, selectedId, state, e
   return (
     <section className={styles.screeningsSection} aria-labelledby="screenings-heading" aria-busy={state === "loading"}>
       <div className={styles.sectionHeading}>
-        <div><h2 id="screenings-heading">上映回を選ぶ</h2><p>ご希望の開始時刻を選択してください。</p></div>
+        <div><h2 id="screenings-heading">上映回を選ぶ</h2></div>
         <div className={styles.availabilityLegend} aria-label="空席状況の凡例"><span>○ 空席あり</span><span>△ 残りわずか</span><span>× 完売</span></div>
       </div>
       <div className={styles.screeningsContent}>

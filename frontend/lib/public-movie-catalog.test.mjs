@@ -114,3 +114,15 @@ test("booking links require remaining seats and manual videos take precedence", 
   assert.deepEqual(card.previewKeys, ["abcdefghijk","01234567890"]);
   assert.equal(toMovieCard({...movie, release_date:"2027-01-04", jp_position:1}, [], now).jpPosition,null);
 });
+
+test("a release window alone is not a local screening and a sold out film cannot be booked", () => {
+  const empty = toMovieCard({ ...movie, showing_count: 0 }, [], now);
+  assert.equal(empty.releaseStatus, "showing");
+  assert.equal(empty.isShowing, false);
+  assert.equal(empty.bookingHref, undefined);
+  const soldOut = toMovieCard({ ...movie, showing_count: 1 }, [{ ...showing, reserved_count: 70 }], now);
+  assert.equal(soldOut.isShowing, true);
+  assert.equal(soldOut.bookingHref, undefined);
+  assert.equal(toMovieCard(movie, [showing], now).isShowing, true);
+  assert.equal(toMovieCard({ ...movie, status: "UNSCHEDULED", jp_position: 1 }, [], now).isShowing, false);
+});

@@ -6,12 +6,16 @@ export default function SeatMap({
   selectedScreening,
   onSeatClick,
   disabled = false,
+  started = false,
 }) {
-  const columns = seatRows[0]?.seats.map((seat) => seat.column) ?? [];
-  const seatGridStyle = { "--seat-columns": columns.length };
+  const columns = Math.max(0, ...seatRows.map(row => row.seats.length));
+  const wing = { 20: 5, 15: 4, 10: 3 }[columns];
+  const standard = seatRows.length === ({ 20: 10, 15: 8, 10: 7 })[columns] && seatRows.every(row => row.seats.length === columns &&
+    row.seats.every((seat, index) => Number(seat.column) === index + 1));
+  const seatGridStyle = { "--seat-columns": columns };
 
   return (
-    <div className="seat-hall p-6">
+    <div className="seat-hall">
       <SeatMapHeader selectedScreening={selectedScreening} />
 
       <div className="auditorium">
@@ -23,30 +27,20 @@ export default function SeatMap({
           座席表は横にスクロールできます。
         </p>
         <div
-          className="seat-pan overflow-x-auto"
+          className="seat-pan"
           role="region" aria-label="座席表"
           aria-describedby="seat-scroll-hint"
           tabIndex={0}
         >
-          <div className="seat-block" style={seatGridStyle}>
-            <div
-              className="seat-grid mb-3 grid gap-x-2 text-center font-mono text-[11px] text-[var(--text-muted)] lg:gap-x-1"
-              style={seatGridStyle}
-            >
-              <span />
-              {columns.map((column) => (
-                <span key={column}>{column}</span>
-              ))}
-            </div>
-
-            <div className="grid gap-y-2">
+          <div className="seat-block" data-aisles={standard ? wing : undefined} style={seatGridStyle}>
+            <div className="seat-rows">
               {seatRows.map((row) => (
                 <SeatRow
                   key={row.row}
                   row={row}
                   selectedSeatIds={selectedSeatIds}
                   onSeatClick={onSeatClick}
-                  seatGridStyle={seatGridStyle}
+                  started={started}
                   disabled={disabled}
                 />
               ))}
@@ -60,20 +54,13 @@ export default function SeatMap({
 
 function SeatMapHeader({ selectedScreening }) {
   return (
-    <div className="mb-5 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-      <div>
-        <h2 className="text-lg font-black uppercase tracking-[0.08em] text-[var(--text-primary)]">
-          {selectedScreening.theaterName}
-        </h2>
-        <p className="mt-1 text-xs text-[var(--text-muted)]">
-          空席のみ複数選択できます。選択済みの座席は再度押すと解除されます。
-        </p>
-      </div>
-
+    <div className="hall-heading">
+      <h2>{selectedScreening.theaterName}</h2>
       <div className="seat-legend">
-        <LegendChip state="free" label="利用可能" />
+        <LegendChip state="free" label="空席" mark="1" />
         <LegendChip state="reserved" label="予約済み" mark="×" />
         <LegendChip state="held" label="仮押さえ中" mark="仮" />
+        <LegendChip state="unavailable" label="選択不可" mark="－" />
         <LegendChip state="chosen" label="選択中" mark="✓" />
       </div>
     </div>
@@ -89,19 +76,17 @@ function LegendChip({ state, label, mark }) {
   );
 }
 
-function SeatRow({ row, selectedSeatIds, onSeatClick, seatGridStyle, disabled }) {
+function SeatRow({ row, selectedSeatIds, onSeatClick, started, disabled }) {
   return (
-    <div
-      className="seat-grid grid items-center gap-x-2 lg:gap-x-1"
-      style={seatGridStyle}
-    >
-      <span className="font-mono text-[11px] font-semibold text-[var(--text-muted)]">
+    <div className="seat-grid">
+      <span className="row-letter">
         {row.row}
       </span>
       {row.seats.map((seat) => (
         <SeatButton
           key={seat.id}
           seat={seat}
+          started={started}
           isSelected={selectedSeatIds.includes(seat.id)}
           onSeatClick={onSeatClick}
           disabled={disabled}
@@ -111,23 +96,24 @@ function SeatRow({ row, selectedSeatIds, onSeatClick, seatGridStyle, disabled })
   );
 }
 
-function SeatButton({ seat, isSelected, onSeatClick, disabled }) {
+function SeatButton({ seat, isSelected, onSeatClick, disabled, started }) {
+  const unavailable = started && seat.status === "available";
   const isReserved = seat.status === "reserved";
   const isHeld = seat.status === "held";
 
   return (
     <button
       type="button"
-      disabled={disabled || isReserved}
+      disabled={disabled || isReserved || unavailable}
       aria-pressed={isSelected}
       aria-label={`${seat.label || seat.id} ${
-        isReserved ? "予約済み" : isHeld ? "仮押さえ中・残り時間を確認" : isSelected ? "選択中" : "利用可能"
+        unavailable ? "選択不可" : isReserved ? "予約済み" : isHeld ? "仮押さえ中・残り時間を確認" : isSelected ? "選択中" : "利用可能"
       }`}
       onClick={() => onSeatClick(seat)}
       className="seat focus-visible:outline-[var(--selection-border)]"
-      data-state={isReserved ? "reserved" : isHeld ? "held" : isSelected ? "chosen" : "free"}
+      data-state={unavailable ? "unavailable" : isReserved ? "reserved" : isHeld ? "held" : isSelected ? "chosen" : "free"}
     >
-      {isReserved ? "×" : isHeld ? "仮" : isSelected ? "✓" : seat.column}
+      {unavailable ? "－" : isReserved ? "×" : isHeld ? "仮" : isSelected ? "✓" : seat.column}
     </button>
   );
 }

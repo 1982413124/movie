@@ -4,7 +4,8 @@ import Link from "next/link";
 import CampaignHeader from "../components/CampaignHeader";
 import { useRouter } from "next/navigation";
 import type { ChangeEvent, FormEvent } from "react";
-import { useState } from "react";
+import { use, useState } from "react";
+import { seatAuthLinks, type AuthPageProps } from "@/lib/seatAuth";
 import { useToastError } from "@/lib/use-toast-error";
 import { toast } from "@/lib/toast-store.mjs";
 
@@ -17,7 +18,8 @@ type StoredAccount = {
   nickname: string;
 };
 
-export default function SigninPage() {
+export default function SigninPage({ searchParams }: AuthPageProps) {
+  const links = seatAuthLinks(use(searchParams));
   const router = useRouter();
   const [form, setForm] = useState({
     name: "",
@@ -127,7 +129,8 @@ export default function SigninPage() {
       return;
     }
 
-    router.push("/mypage");
+    if (links.seats) router.replace(links.seats);
+    else router.push("/mypage");
   };
 
   return (
@@ -144,7 +147,9 @@ export default function SigninPage() {
                 HAL CINEMA MEMBER
               </p>
               <p className="mt-3 text-sm leading-6 text-[var(--text-secondary)]">
-                映画予約に使う会員情報を登録します。
+                {links.seats
+                  ? "登録が完了すると、座席選択に進みます。"
+                  : "映画予約に使う会員情報を登録します。"}
               </p>
             </div>
 
@@ -266,7 +271,7 @@ export default function SigninPage() {
             <div className="border-t border-[var(--border-soft)] px-7 py-5 text-center">
               <span className="mr-3 text-sm text-[var(--text-muted)]">登録済みの方</span>
               <Link
-                href="/login"
+                href={links.login}
                 className="text-sm font-bold text-[var(--text-secondary)] underline underline-offset-4 transition hover:text-[var(--text-primary)]"
               >
                 ログイン

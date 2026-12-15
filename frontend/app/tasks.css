@@ -19,15 +19,15 @@
 .checkout aside h2 { font-weight:700; }
 .checkout aside button[aria-pressed] {
   padding:12px 10px;
-  border-radius:9px; background:var(--surface-muted); border-color:var(--border-soft); box-shadow:var(--bevel);
+  border-radius:4px; background:var(--surface-bg); border-color:var(--border-soft);
 }
 .checkout aside button[aria-pressed]>span:first-child { text-wrap:balance; }
 .checkout aside button[aria-pressed]:hover { border-color:var(--border-strong); }
 .checkout aside button[aria-pressed="true"] {
-  color:white; background:var(--graphite); box-shadow:var(--key-shadow); border-color:var(--graphite);
+  color:var(--selection-text); background:var(--selection-bg); border-color:var(--selection-border);
 }
 .checkout aside button[aria-pressed="true"] span { color:inherit; }
-.checkout aside button[aria-pressed="true"]>span:last-child { color:#e1e6e8; }
+.checkout aside button[aria-pressed="true"]>span:last-child { color:inherit; }
 .checkout aside>a { display:flex; align-items:center; justify-content:center; border-radius:var(--control-radius); }
 .checkout aside>button,.checkout form button,.member-entry button,.receipt nav a,
 .member-desk button[type="submit"] { border-radius:var(--control-radius); min-height:46px; }
@@ -48,8 +48,6 @@
 .receipt>div>section span { border-radius:6px; }
 .receipt>div>section dl { border-top-style:dashed; gap:18px; }
 .receipt :is(dd,p),.checkout :is(dd,p) { font-variant-numeric:tabular-nums; }
-.hold-clock { border:0; border-left:3px solid var(--accent); background:var(--surface-bg); box-shadow:var(--bevel); }
-.hold-clock [role="timer"] { white-space:nowrap; font-size:16px; }
 .hold-clock p { line-height:1.7; }
 .checkout,.receipt { overflow-wrap:anywhere; }
 .checkout [role="alert"],.member-entry [role="alert"] { line-height:1.65; }
@@ -198,3 +196,63 @@
 .booking-message p { line-height:1.8; }
 .booking-message>p[role="alert"] { color:var(--danger); font-weight:600; }
 .booking-message .cinema-button+.cinema-text-link { display:flex; justify-content:center; margin-top:12px; }
+
+:root { --cinema-width:min(92%, 1480px); --booking-panel:clamp(348px, 26vw, 390px); }
+body:has(.booking-progress, #today, .film-filters, .food-lounge) {
+  --control-radius:4px;
+  --panel-radius:0px;
+  --raised:none;
+  --recess:none;
+  --bevel:none;
+  --surface-shadow:none;
+  --key-shadow:none;
+}
+[data-theme="light"] body:has(.booking-progress, #today, .film-filters, .food-lounge) {
+  --workspace:#f5f6f8;
+  --page-bg:var(--workspace);
+  --paper:#fff;
+  --surface-bg:var(--paper);
+  --text-primary:#181c20;
+  --text-secondary:#606870;
+  --border-soft:#dde1e5;
+  --border-subtle:var(--border-soft);
+  background:var(--page-bg);
+  color:var(--text-primary);
+}
+.site-nav-link[aria-current=page]::after { background:var(--accent); }
+.booking-step.is-complete .step-number { color:var(--text-primary); border:1px solid var(--border-strong); box-shadow:none; }
+.cinema-button-secondary { border:1px solid var(--border-strong); }
+.cinema-button:is(:hover,:active) { transform:none; }
+body:has(.site-header) :where(button,a,input,select):focus-visible { outline:3px solid var(--focus-ring); outline-offset:2px; }
+body:has(.site-header) .site-header :focus-visible { outline-color:white; }
+.cinema-page-heading h1 { font-size:clamp(26px,2vw,34px); overflow-wrap:anywhere; }
+.cinema-page { padding-block:24px 48px; }
+.cinema-page-heading { margin-bottom:20px; }
+.booking-layout { display:grid; gap:24px; align-items:start; grid-template-columns:minmax(0,1fr) var(--booking-panel); }
+.hold-clock {
+  position:sticky; top:var(--nav-height); z-index:20; background:var(--surface-bg);
+  border-block-end:1px solid var(--border-soft); text-align:center; font-size:14px;
+  padding:6px 12px; min-height:40px; font-weight:600;
+}
+.hold-clock [role=timer] { margin-left:12px; font:700 18px/1.5 var(--font-geist-mono), monospace; white-space:nowrap; }
+.hold-clock[data-urgent=true] { color:var(--danger); border-color:currentColor; }
+body:has(.hold-clock) :is(button,input,a,select) { scroll-margin-top:130px; }
+@media(max-width:1023px) {
+  .booking-layout { grid-template-columns:minmax(0,1fr); }
+}
+
+.booking-total { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; padding-top:10px; border-top:1px solid var(--border-soft); font-size:14px; }
+.booking-total strong { font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; }
+.checkout .ticket-stub { grid-template-columns:98px minmax(0,1fr); gap:8px 20px; border-bottom-style:solid; padding-bottom:12px; }
+.checkout .ticket-stub a { grid-column:2; color:var(--accent); }
+.checkout .ticket-art { border-radius:0; }
+.checkout .ticket-stub dl>div:first-child dd { font-size:22px; }
+.checkout .ticket-stub dl>div:is(:nth-child(3),:nth-child(5)) dd { font-size:16px; font-weight:650; }
+.checkout .booking-layout aside { border:1px solid var(--border-soft); border-radius:4px; }
+@media(max-width:640px) {
+  .checkout .ticket-stub { grid-template-columns:minmax(0,1fr); }
+  .checkout .ticket-stub a { grid-column:auto; }
+}
+
+.film-filters.cinema-card { background:var(--surface-bg); border-radius:0; }
+.film-filters :is(input,select) { border-radius:4px; }

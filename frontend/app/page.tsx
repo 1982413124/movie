@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { CakeIcon, IdentificationIcon, MapPinIcon, QuestionMarkCircleIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import { CakeIcon, IdentificationIcon, QuestionMarkCircleIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import CampaignHeader from "./components/CampaignHeader";
 import HomeMemberPanel from "./components/HomeMemberPanel";
 import FilmStage from "./components/FilmStage";
@@ -37,9 +37,7 @@ export default function Home() {
         <nav className={styles.shortcuts} aria-label="よく使うメニュー">
           <button onClick={() => member.current?.showModal()}><IdentificationIcon />会員メニュー</button>
           <Link href="/food-menu"><CakeIcon />フードメニュー</Link>
-          <Link href="/theater"><MapPinIcon />劇場・料金</Link>
           <button id="experience" onClick={() => guide.current?.showModal()}><QuestionMarkCircleIcon />予約の流れ</button>
-          <Link href="/guide#credits">作品データ</Link>
         </nav>
       </FilmStage>
     </main>

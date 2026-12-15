@@ -13,6 +13,7 @@ import TmdbPanel, { SyncStatus } from "./TmdbPanel";
 import ThumbnailInput from "./ThumbnailInput";
 import AutoScheduleSettings from "./AutoScheduleSettings";
 
+const ageRatings = ["G", "PG12", "R15+", "R18+"];
 const empty: MovieInput = { title: "", genre: "", duration_minutes: 0, age_rating: "G", synopsis: "", poster_image: "", release_date: "", screening_start: "", screening_end: "", trailer_url: "", director: "", cast_members: "", distributor: "", official_site_url: "", is_published: true };
 
 export default function MovieForm({ session, movieId }: { session: AdminSession; movieId?: string }) {
@@ -38,7 +39,7 @@ export default function MovieForm({ session, movieId }: { session: AdminSession;
   const load = useCallback(() => {
     if (!movieId) return;
     return cinemaApi<{ movie: Movie }>(`admin/movies/${movieId}`).then(({ movie }) => {
-      const values: MovieInput = { ...empty, title: movie.title, genre: movie.genre ?? "", duration_minutes: movie.duration_minutes ?? 0, age_rating: movie.age_rating ?? "G", synopsis: movie.synopsis ?? "", poster_image: movie.poster_image ?? "", release_date: movie.release_date ?? "", screening_start: movie.screening_start ?? "", screening_end: movie.screening_end ?? "", trailer_url: movie.trailer_url ?? "", updated_at: movie.updated_at,
+      const values: MovieInput = { ...empty, title: movie.title, genre: movie.genre ?? "", duration_minutes: movie.duration_minutes ?? 0, age_rating: movie.age_rating ?? "", synopsis: movie.synopsis ?? "", poster_image: movie.poster_image ?? "", release_date: movie.release_date ?? "", screening_start: movie.screening_start ?? "", screening_end: movie.screening_end ?? "", trailer_url: movie.trailer_url ?? "", updated_at: movie.updated_at,
         director: movie.director ?? "", cast_members: movie.cast_members ?? "", distributor: movie.distributor ?? "",
         official_site_url: movie.official_site_url ?? "", is_published: movie.is_published ?? true };
       setSource(movie);
@@ -96,7 +97,18 @@ export default function MovieForm({ session, movieId }: { session: AdminSession;
           <p>手動で変更した項目は、次の同期でも上書きされません。</p>
           <TmdbPanel csrf={session.csrf_token} movie={source} disabled={dirty || busy || uploading} reload={load} />
         </section>}
-        <section className="form-panel"><div className="form-section-heading"><span>01</span><div><h2>基本情報</h2><p>作品を見つけるための情報です。</p></div></div>{field("title", "映画タイトル", "text", { placeholder: "映画の正式タイトル", maxLength: 255 })}<div className="field-row">{field("genre", "ジャンル", "text", { placeholder: "例：アニメーション", maxLength: 100, list: "movie-genres" })}{field("duration_minutes", "上映時間（分）", "number", { min: 1, max: 600, step: 1, placeholder: "120" })}</div><datalist id="movie-genres">{["アニメーション", "アクション", "ドラマ", "コメディ", "SF", "ホラー", "ドキュメンタリー", "ファンタジー"].map(genre => <option key={genre} value={genre} />)}</datalist><div className="field-row">{field("release_date", "公開日", "date")}{field("age_rating", "年齢区分（任意）", "text", { maxLength: 20, placeholder: "G / PG12 / R15+" })}</div></section>
+        <section className="form-panel"><div className="form-section-heading"><span>01</span><div><h2>基本情報</h2><p>作品を見つけるための情報です。</p></div></div>{field("title", "映画タイトル", "text", { placeholder: "映画の正式タイトル", maxLength: 255 })}<div className="field-row">{field("genre", "ジャンル", "text", { placeholder: "例：アニメーション", maxLength: 100, list: "movie-genres" })}{field("duration_minutes", "上映時間（分）", "number", { min: 1, max: 600, step: 1, placeholder: "120" })}</div><datalist id="movie-genres">{["アニメーション", "アクション", "ドラマ", "コメディ", "SF", "ホラー", "ドキュメンタリー", "ファンタジー"].map(genre => <option key={genre} value={genre} />)}</datalist><div className="field-row">{field("release_date", "公開日", "date")}
+          <label className="admin-field">年齢区分（任意）
+            <select name="age_rating" value={form.age_rating} onChange={event => change("age_rating", event.target.value)}
+              disabled={busy} aria-invalid={Boolean(errors.age_rating)} aria-describedby={errors.age_rating ? "age_rating-error" : undefined}>
+              <option value="">未設定</option>
+              {ageRatings.map(rating => <option key={rating} value={rating}>{rating}</option>)}
+              {source?.age_rating && !ageRatings.includes(source.age_rating) &&
+                <option value={source.age_rating}>{source.age_rating}</option>}
+            </select>
+            {errors.age_rating && <span className="field-error" id="age_rating-error">{errors.age_rating}</span>}
+          </label>
+        </div></section>
         <section className="form-panel"><div className="form-section-heading"><span>02</span><div><h2>サムネイル</h2><p>作品のポスターやキービジュアルを登録します。</p></div></div><ThumbnailInput value={form.poster_image} onChange={changePoster} onBusy={setUploading} onPreview={setPreview} csrf={session.csrf_token} error={errors.poster_image} disabled={busy} /></section>
         <section className="form-panel"><div className="form-section-heading"><span>03</span><div><h2>上映情報</h2><p>上映状態は、この期間から自動で切り替わります。</p></div></div><div className="field-row">{field("screening_start", "上映開始日", "date")}{field("screening_end", "上映終了日", "date")}</div><div className="form-status-note"><StatusBadge status={status} /><span>日本時間の本日を基準に表示</span></div>{!movieId && <div style={{ marginTop: 20 }}><label style={{ display: "flex", alignItems: "center", gap: 10 }}><input type="checkbox" checked={automatic} onChange={event => setAutomatic(event.target.checked)} disabled={busy} style={{ width: 18, height: 18 }} />映画の追加と同時に上映回を自動で割り当てる</label>{automatic && <AutoScheduleSettings daily={daily} onDailyChange={setDaily} disabled={busy} />}{(errors.auto_schedule || errors.daily_showings) && <p className="field-error" role="alert">{errors.auto_schedule || errors.daily_showings}</p>}</div>}</section>
         <section className="form-panel"><div className="form-section-heading"><span>04</span><div><h2>作品紹介</h2><p>あらすじと公式予告編を掲載します。</p></div></div><label className="admin-field">あらすじ<textarea name="synopsis" rows={6} value={form.synopsis} maxLength={10000} onChange={event => change("synopsis", event.target.value)} placeholder="物語のあらすじを入力してください。" aria-invalid={Boolean(errors.synopsis)} aria-describedby={errors.synopsis ? "synopsis-error" : undefined} disabled={busy} />{errors.synopsis && <span id="synopsis-error" className="field-error">{errors.synopsis}</span>}<small className="character-count">{form.synopsis.length.toLocaleString()} / 10,000</small></label>{field("trailer_url", "公式YouTube予告URL（任意）", "url", { placeholder: "https://www.youtube.com/watch?v=…", maxLength: 500 })}{form.trailer_url && !videoId && !errors.trailer_url && <p className="field-error">YouTube動画のURLを確認してください。</p>}{videoId && <iframe className="trailer-frame" src={`https://www.youtube-nocookie.com/embed/${videoId}`} title="公式予告編のプレビュー" allow="encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />}</section>

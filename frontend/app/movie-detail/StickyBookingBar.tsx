@@ -14,10 +14,10 @@ export default function StickyBookingBar({ selected, enabled, busy, error, onPro
             <div key={selected.id} className={styles.selectedSummary}>
               <CheckCircleIcon aria-hidden="true" />
               <div><span className={styles.summaryCaption}>選択中の上映回</span>
-                <p><span>{formatCinemaDate(selected.dateId)}</span><strong>{selected.startTime} ～ {selected.endDayOffset ? "翌" : ""}{selected.endTime}</strong><span>{selected.screenName}</span></p>
+                <p><span>{formatCinemaDate(selected.dateId, true)}</span><strong>{selected.startTime} ～ {selected.endDayOffset ? "翌" : ""}{selected.endTime}</strong><span>{selected.screenName}</span></p>
               </div>
             </div>
-          ) : <div><span className={styles.summaryCaption}>次のステップ：座席選択</span><p className={styles.noSelection}>上映回を選択してください</p></div>}
+          ) : <div><p className={styles.noSelection}>上映回を選択してください</p></div>}
         </div>
         <button type="button" className={"cinema-button " + styles.proceedButton} disabled={!enabled} aria-busy={busy} onClick={onProceed}>
           {busy ? <><span className={styles.spinner} aria-hidden="true" />空席を確認中</> : <>座席を選択する<ArrowRightIcon aria-hidden="true" /></>}

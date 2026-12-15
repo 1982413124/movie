@@ -114,35 +114,37 @@ export default function ConfirmClient() {
   }
 
   return (
-    <main className="checkout cinema-container cinema-page text-[var(--text-primary)]">
-      <header className="cinema-page-heading"><h1>予約内容の確認・お支払い</h1><p>上映日時・座席・金額を確認して、お支払い方法を選んでください。</p></header>
+    <>
       <ReservationHoldTimer draft={draft} onReady={setHoldReady} />
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-      <div className="space-y-6">
-        <ReservationPanel summary={quote ? { ...summary, ticketTotalPrice: quote.ticket_total_price, foodTotalPrice: quote.food_total_price, totalPrice: quote.subtotal_amount } : summary} />
-        <DiscountPanel draft={draft} onQuote={receiveQuote} disabled={isSubmitting} />
-        {quote && <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-bg)] p-6">
-          <h2 className="text-lg font-bold">予約確認メール</h2>
-          {quote.member ? <p className="mt-2 text-sm text-[var(--text-secondary)]">登録済みのメールアドレスへ、予約内容をお送りします。</p> : <label className="mt-3 block text-sm font-bold" htmlFor="contact-email">送信先メールアドレス
-            <input id="contact-email" type="email" autoComplete="email" required maxLength={255} disabled={isSubmitting} value={contactEmail} onChange={e => setContactEmail(e.target.value)} className="mt-2 min-h-11 w-full rounded border border-[var(--border-subtle)] bg-[var(--surface-bg)] px-3" />
-          </label>}
-        </section>}
-      </div>
-      <PaymentPanel
-        error={error}
-        isSubmitting={isSubmitting}
-        methods={paymentMethods.filter(method => method.id !== "points")}
-        onConfirm={handleConfirm}
-        onSelect={(methodId) => {
-          setPaymentMethodId(methodId);
-          setError("");
-        }}
-        selectedMethodId={paymentMethodId}
-        totalPrice={quote?.total_price ?? summary.totalPrice}
-        ready={Boolean(quote) && holdReady}
-      />
-      </div>
-    </main>
+      <main className="checkout cinema-container cinema-page text-[var(--text-primary)]">
+        <header className="cinema-page-heading"><h1>予約内容の確認・お支払い</h1></header>
+        <div className="booking-layout">
+        <div className="space-y-6">
+          <ReservationPanel draft={draft} summary={quote ? { ...summary, ticketTotalPrice: quote.ticket_total_price, foodTotalPrice: quote.food_total_price, totalPrice: quote.subtotal_amount } : summary} />
+          <DiscountPanel draft={draft} onQuote={receiveQuote} disabled={isSubmitting} />
+          {quote && <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-bg)] p-6">
+            <h2 className="text-lg font-bold">予約確認メール</h2>
+            {quote.member ? <p className="mt-2 text-sm text-[var(--text-secondary)]">登録済みのメールアドレスへ、予約内容をお送りします。</p> : <label className="mt-3 block text-sm font-bold" htmlFor="contact-email">送信先メールアドレス
+              <input id="contact-email" type="email" autoComplete="email" required maxLength={255} disabled={isSubmitting} value={contactEmail} onChange={e => setContactEmail(e.target.value)} className="mt-2 min-h-11 w-full rounded border border-[var(--border-subtle)] bg-[var(--surface-bg)] px-3" />
+            </label>}
+          </section>}
+        </div>
+        <PaymentPanel
+          error={error}
+          isSubmitting={isSubmitting}
+          methods={paymentMethods.filter(method => method.id !== "points")}
+          onConfirm={handleConfirm}
+          onSelect={(methodId) => {
+            setPaymentMethodId(methodId);
+            setError("");
+          }}
+          selectedMethodId={paymentMethodId}
+          totalPrice={quote?.total_price ?? summary.totalPrice}
+          ready={Boolean(quote) && holdReady}
+        />
+        </div>
+      </main>
+    </>
   );
 }
 

@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 
 export default function SiteFooter() {
   const pathname = usePathname();
-  if (pathname === "/" || pathname === "/movie-main" || pathname === "/admin" || pathname.startsWith("/admin/")) return null;
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) return null;
   return (
     <footer className="site-footer">
       <div className="cinema-container flex flex-wrap items-start justify-between gap-8 py-10">

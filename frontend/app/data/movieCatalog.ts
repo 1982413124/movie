@@ -26,6 +26,7 @@ export type MovieCardData = {
   timeBand: "morning" | "afternoon" | "evening" | "late" | null;
   timeBands: ("morning" | "afternoon" | "evening" | "late")[];
   foodPreorder: boolean;
+  isShowing: boolean;
   isToday: boolean;
 };
 
