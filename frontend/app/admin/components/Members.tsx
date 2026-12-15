@@ -20,7 +20,7 @@ type Detail = {
   user: Member;
   membership: {
     rank: string;
-    amount: number;
+    ranks: { id: string; label: string }[];
     visits: number;
     month: string;
     monthly: number;
@@ -28,12 +28,6 @@ type Detail = {
     history: { at: string; label: string; event: string; month: string }[];
   };
   reservations: { id: number; order_num: string; total_amount: number }[];
-};
-const ranks: Record<string, string> = {
-  bronze: "ブロンズ",
-  silver: "シルバー",
-  gold: "ゴールド",
-  platinum: "プラチナ",
 };
 const events: Record<string, string> = {
   granted: "付与",
@@ -131,10 +125,10 @@ export function MemberDetail({ id, csrf }: { id: string; csrf: string }) {
       </div>
       <section className="form-panel desk-form">
         <h2>
-          {m.month.slice(0, 7)} のランク　{ranks[m.rank]}
+          会員ランク　{m.ranks.find(rank => rank.id === m.rank)?.label}
         </h2>
         <p>
-          支払額 {m.amount.toLocaleString()}円　来館 {m.visits}回　今月上映の支払済み予約 {m.monthly}件
+          直近12か月の利用回数 {m.visits}回（支払い・上映終了済みの上映回）　今月上映の支払済み予約 {m.monthly}件
         </p>
         <h3>利用できる特典</h3>
         {m.available.map((b) => (

@@ -16,12 +16,17 @@ def clip(key, language="ja", kind="Trailer", **options):
 
 
 def fake_fetch(path, **params):
+    if path=="discover/movie":
+        return dict(page=1,total_pages=1,total_results=2,results=[{"id":1},{"id":2}])
     if path == "movie/now_playing":
         page = params["page"]
         return dict(page=page, total_pages=2, results=[{"id": page}, {"id": 2}, {"id": 3, "adult": True}])
     if path.endswith("/videos"):
         return dict(id=int(path.split("/")[1]), results=[clip("j")])
-    return dict(id=int(path.split("/")[1]), title="同期作品", runtime=90)
+    from movie_domain import japan_today
+    return dict(id=int(path.split("/")[1]),title="同期作品",runtime=90,popularity=0,
+        videos={"results":[clip("j")]},release_dates={"results":[{"iso_3166_1":"JP",
+        "release_dates":[{"type":3,"release_date":japan_today().isoformat()}]}]})
 
 
 class SourceTests(unittest.TestCase):
@@ -32,7 +37,7 @@ class SourceTests(unittest.TestCase):
                 {"type":2,"release_date":"2002-01-01invalid"}, {"type":3,"release_date":"2005-01-01"},
                 {"type":2,"release_date":"2004-12-30T00:00:00Z"}]}]}}
         with patch.object(tmdb,"fetch",return_value=response):
-            self.assertEqual(tmdb.details(1)["release_date"].isoformat(),"2004-12-30")
+            self.assertEqual(tmdb.details(1)["release_date"].isoformat(),"2005-01-01")
 
     def test_duplicate_pages_and_parameters(self):
         with patch.object(tmdb, "fetch", side_effect=fake_fetch) as fetch:
@@ -72,7 +77,10 @@ class CatalogTests(unittest.TestCase):
 
     def test_full_refresh_repeat_and_visibility(self):
         summary = catalog.sync_catalog()
-        self.assertEqual((summary["pages"], summary["added"], summary["video_refresh"]), (2, 1, 2))
+        self.assertEqual((summary["pages"], summary["added"], summary["video_refresh"]), (2, 1, 1))
+        self.assertFalse(list_movies())
+        with db_conn() as db:
+            db.execute("UPDATE movies SET is_published=true WHERE tmdb_id=2")
         [movie] = list_movies(include_times=True)
         self.assertEqual((movie["jp_position"], movie["showtimes"], movie["status"]), (2, [], "UNSCHEDULED"))
         self.assertEqual(movie["preview_keys"], ["j" * 11])
@@ -80,13 +88,12 @@ class CatalogTests(unittest.TestCase):
         hidden = get_movie("private", admin=True)
         self.assertIsNone(get_movie("private"))
         self.assertEqual((hidden["title"], hidden["auto_sync_enabled"], hidden["preview_keys"]),
-                         ("手動編集", False, ["j" * 11]))
+                         ("手動編集", False, []))
         self.fetch.reset_mock()
         self.assertEqual(catalog.sync_catalog()["added"], 0)
-        self.fetch.assert_not_called()
-        self.assertEqual(list_movies(include_times=True), [movie])
+        self.assertEqual(list_movies(include_times=True)[0]["id"],movie["id"])
         url = "/api/admin/movies/" + movie["id"]
-        payload = dict(is_published=False, updated_at=movie["updated_at"])
+        payload = dict(is_published=False, updated_at=get_movie(movie["id"],admin=True)["updated_at"])
         result = self.client.put(url, headers=self.headers, json=payload)
         self.assertEqual(result.status_code, 200, result.json)
         self.assertEqual(self.client.put(url, headers=self.headers, json=payload).status_code, 409)
@@ -97,14 +104,14 @@ class CatalogTests(unittest.TestCase):
 
     def test_exits_from_jp_do_not_delete_and_exclusions_persist(self):
         catalog.sync_catalog()
-        film = list_movies()[0]
+        film = next(m for m in list_movies(admin=True) if m["tmdb_id"]==2)
         with db_conn() as db:
             db.execute("UPDATE tmdb_releases SET observed_at=now()-interval '25 hours'")
         with patch.object(catalog, "fetch_releases", return_value=({1: 1}, 1)):
             catalog.sync_catalog()
-        self.assertIsNone(get_movie(film["id"])["jp_position"])
+        self.assertIsNone(get_movie(film["id"],admin=True)["jp_position"])
         result = self.client.delete("/api/admin/movies/" + film["id"], headers=self.headers,
-                                    json={"updated_at": film["updated_at"]})
+                                    json={"updated_at": get_movie(film["id"],admin=True)["updated_at"]})
         self.assertEqual(result.status_code, 200, result.json)
         with db_conn() as db:
             db.execute("UPDATE tmdb_releases SET observed_at=now()-interval '25 hours'")

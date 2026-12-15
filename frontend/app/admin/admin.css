@@ -265,3 +265,11 @@
   .library-row { padding-block:16px }
   .form-panel { padding:18px 15px }
 }
+
+.catalog-actions{margin-bottom:16px;font-size:12px}
+.catalog-actions select{padding:9px;background:white;border:1px solid var(--admin-line);border-radius:6px}
+.demand-info button{text-align:left;font-size:11px;line-height:1.6;margin-top:5px;cursor:pointer}
+.demand-info small{display:block;font-size:10px;color:var(--admin-muted)}
+.demand-info button:hover{text-decoration:underline}
+.demand-info .admin-dialog p{font-size:13px;margin:10px 0}
+@media(min-width:1251px){.library-panel:has(.demand-info) :is(.library-columns,.library-row){grid-template-columns:minmax(190px,1fr) 166px 135px 77px 106px}}

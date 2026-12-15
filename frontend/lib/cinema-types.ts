@@ -6,6 +6,10 @@ export type Movie = {
   jp_position?: number | null; preview_keys?: string[];
   trailer_url: string | null; youtube_id: string | null; status: MovieStatus;
   director: string; cast_members: string; distributor: string; official_site_url: string;
+  candidate?: boolean; position?: number; rank?: string; demand_score?: number | null;
+  tmdb_popularity?: number | null; demand_calculated_at?: string; popularity_updated_at?: string;
+  demand_basis?: {rate:number|null; sold:number; supply:number; recent:number; previous:number;
+    metrics:Record<string,number|null>; weights:Record<string,number>};
   manual_fields?: string[]; missing_fields?: string[]; release_conflict?: boolean;
   tmdb_id?: number | null; is_published?: boolean; auto_sync_enabled?: boolean;
   last_synced_at?: string | null; sync_error?: string | null;

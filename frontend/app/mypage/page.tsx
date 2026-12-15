@@ -694,6 +694,9 @@ export default function MyPage() {
 
       if (isViewMenuKey(view)) {
         setActiveMenu(view);
+        if (view === "history") {
+          setSelectedHistoryId(new URLSearchParams(window.location.search).get("reservation") ?? "");
+        }
       }
     });
 

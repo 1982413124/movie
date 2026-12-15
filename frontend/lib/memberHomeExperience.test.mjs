@@ -36,16 +36,12 @@ test("member area switches between the supplied rank program and profile", () =>
   assert.match(memberPassSource, /会員情報/);
   assert.match(memberPassSource, /useState<MemberTabId>\("benefits"\)/);
   assert.match(memberPassSource, /MemberRankPanel/);
-  assert.match(memberRankSource, /今月のランク/);
-  assert.match(memberRankSource, /ご利用金額/);
-  assert.match(memberRankSource, /ご来館回数/);
-  assert.match(memberRankSource, /次のランクと特典/);
+  assert.match(memberRankSource, /現在の会員ランク/);
+  assert.match(memberRankSource, /直近12か月の利用回数/);
+  assert.doesNotMatch(memberRankSource, /ご利用金額|今月のランク|ご来館回数|spendTarget/);
   assert.match(memberRankSource, /ランク特典一覧/);
   for (const suffix of ["r1_c1", "r1_c2", "r1_c3", "r1_c4"]) {
     assert.match(memberRankSource, new RegExp(`${suffix}\\.png`));
-  }
-  for (const label of ["ブロンズ", "シルバー", "ゴールド", "プラチナ"]) {
-    assert.match(reservationExperienceSource, new RegExp(label));
   }
   assert.doesNotMatch(
     `${memberPassSource}\n${memberRankSource}\n${memberHomeSource}`,
@@ -76,33 +72,17 @@ test("benefit and profile content stay in separate tab panels", () => {
   assert.doesNotMatch(memberHomeSource, /MemberBenefit/);
 });
 
-test("member progress is accessible and bounded", () => {
-  assert.equal((memberRankSource.match(/<RankMetric/g) ?? []).length, 2);
+test("only the next tier has progress and all conditions come from the member API", () => {
   assert.equal((memberRankSource.match(/role="progressbar"/g) ?? []).length, 1);
+  assert.match(memberRankSource, /next && <div/);
   assert.match(memberRankSource, /aria-valuemin=\{0\}/);
-  assert.match(memberRankSource, /aria-valuemax=\{valueMax\}/);
-  assert.match(
-    memberRankSource,
-    /aria-valuenow=\{Math\.min\(valueNow, valueMax\)\}/,
-  );
-  assert.match(memberRankSource, /aria-label=\{`今月の\$\{label\}/);
-  assert.match(memberRankSource, /aria-current=\{state === "current" \? "step"/);
-  assert.doesNotMatch(memberRankSource, /MapPinIcon|member-rank-segment-divider/);
-});
-
-test("member home derives rank spend and visits from reservation history", () => {
-  assert.match(memberHomeSource, /calculateMonthlyRankSummary\(histories\)/);
-  assert.match(memberHomeSource, /rankSummary=\{rankSummary\}/);
+  assert.match(memberRankSource, /aria-valuemax=\{next.minimum\}/);
+  assert.match(memberRankSource, /aria-valuenow=\{visits\}/);
+  assert.match(memberRankSource, /next.minimum - visits/);
+  assert.match(memberRankSource, /aria-current=\{rank === current/);
+  assert.match(memberHomeSource, /"member\/benefits"/);
+  assert.doesNotMatch(reservationExperienceSource, /MEMBER_RANK_RULES|calculateMonthlyRankSummary/);
   assert.match(memberPassSource, /summary=\{rankSummary\}/);
-
-  for (const benefit of [
-    "予約履歴を確認",
-    "Sドリンク1杯無料",
-    "Mドリンク1杯無料",
-    "ポップコーンS無料",
-  ]) {
-    assert.match(reservationExperienceSource, new RegExp(benefit));
-  }
 });
 
 test("member profile masks private contact details and exposes only working actions", () => {
@@ -117,58 +97,23 @@ test("member profile masks private contact details and exposes only working acti
   assert.doesNotMatch(memberPassSource, />\s*\{phone\}\s*</);
 });
 
-test("member shortcuts remove the duplicate profile destination", () => {
-  for (const target of [
-    "/mypage?view=reservations",
-    "/mypage?view=history",
-    "/mypage?view=settings",
-  ]) {
-    assert.match(memberHomeSource, new RegExp(target.replaceAll("?", "\\?")));
-  }
-
-  for (const label of ["次の予約", "予約履歴", "登録情報"]) {
-    assert.match(memberHomeSource, new RegExp(label));
-  }
-
-  assert.match(memberHomeSource, /aria-label="会員機能"/);
-  assert.doesNotMatch(memberHomeSource, /href:\s*"\/mypage\?view=profile"/);
-  assert.doesNotMatch(memberHomeSource, /href="\/(?:coupon|notice|benefit)/);
-});
-
-test("reservation loading and errors do not block the member profile tab", () => {
-  assert.match(memberPassSource, /会員情報タブはそのまま確認できます/);
-  assert.match(memberHomeSource, /次の予約を読み込み中/);
-  assert.match(memberHomeSource, /次の予約を取得できませんでした/);
-  assert.match(memberHomeSource, /もう一度読み込む/);
-  assert.equal(
-    (memberHomeSource.match(/fetchReservationHistories\(email\)/g) ?? []).length,
-    1,
-  );
-});
-
-test("mobile content order is member area, next reservation, then shortcuts", () => {
-  const memberAreaIndex = memberHomeSource.indexOf("<MemberPass");
-  const reservationIndex = memberHomeSource.indexOf("<NextReservationCard");
-  const shortcutsIndex = memberHomeSource.indexOf("<MemberShortcuts");
-
-  assert.ok(memberAreaIndex >= 0);
-  assert.ok(reservationIndex > memberAreaIndex);
-  assert.ok(shortcutsIndex > reservationIndex);
-  assert.match(memberHomeSource, /order-1/);
-  assert.match(memberHomeSource, /order-2/);
-  assert.match(memberHomeSource, /order-3/);
-});
-
-test("reservation card owns booking details and does not pretend QR exists", () => {
-  assert.match(memberHomeSource, /findNextReservation/);
-  assert.match(memberHomeSource, /movies\.find/);
-  assert.match(memberHomeSource, /formatFoodSummary/);
-  assert.match(memberHomeSource, /getFoodPickupDetails/);
+test("a compact reservation links to the matching history only when present", () => {
+  assert.ok(memberHomeSource.indexOf("nextReservation &&") >= 0);
+  assert.ok(memberHomeSource.indexOf("nextReservation &&") < memberHomeSource.indexOf("<MemberPass"));
+  assert.match(memberHomeSource, /reservation=\$\{encodeURIComponent\(nextReservation.id\)/);
   assert.match(memberHomeSource, /予約詳細を見る/);
-  assert.doesNotMatch(
-    `${memberPassSource}\n${memberHomeSource}`,
-    /QrCode|Barcode|QRコード|バーコード|予約QRを表示|入場・フード受取用QR/i,
-  );
+  assert.match(memberHomeSource, /予約履歴/);
+  assert.doesNotMatch(memberHomeSource, /次回の予約はありません|作品を探す|grid-cols|QrCode|formatFoodSummary/);
+  for (const field of ["movieTitle", "showtime", "screen", "seats"]) {
+    assert.ok(memberHomeSource.includes("nextReservation." + field));
+  }
+});
+
+test("reservation errors do not block profile or benefits", () => {
+  assert.match(memberPassSource, /会員情報タブはそのまま確認できます/);
+  assert.match(memberHomeSource, /予約を取得できませんでした/);
+  assert.match(memberHomeSource, /もう一度読み込む/);
+  assert.equal((memberHomeSource.match(/fetchReservationHistories\(email\)/g) ?? []).length, 1);
 });
 
 test("registration date returned by auth APIs is retained for the member profile", () => {
@@ -200,8 +145,8 @@ test("member UI keeps the neutral HAL palette and semantic colors", () => {
   assert.match(globalStyleSource, /--rank-silver:\s*#66738b/i);
   assert.match(globalStyleSource, /--rank-gold:\s*#aa7400/i);
   assert.match(globalStyleSource, /--rank-platinum:\s*#5b55af/i);
-  assert.match(globalStyleSource, /\.member-rank-reference-card/);
-  assert.match(globalStyleSource, /\.member-rank-metric-caption/);
+  assert.match(globalStyleSource, /\.member-rank-panel/);
+  assert.match(globalStyleSource, /\.member-rank-track/);
   assert.match(globalStyleSource, /\.member-rank-benefits-summary/);
 });
 

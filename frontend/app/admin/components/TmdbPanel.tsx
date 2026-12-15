@@ -14,6 +14,7 @@ type Preview = Partial<Movie> & { source: number; revision: string };
 const labels = {
   title: "タイトル",
   genre: "ジャンル",
+  age_rating: "年齢区分",
   duration_minutes: "上映時間（分）",
   release_date: "日本公開日",
   synopsis: "あらすじ",
@@ -75,7 +76,14 @@ export default function TmdbPanel({
   function save() {
     if (!preview) return;
     void run(async () => {
-      if (movie) {
+      if (movie && !movie.tmdb_id) {
+        await cinemaApi(`admin/movies/${movie.id}/link`, {
+          method: "POST",
+          body: JSON.stringify({updated_at:movie.updated_at,source:preview.source,revision:preview.revision}),
+        },csrf);
+        notify("作品情報を維持してTMDBの統計を紐付けました。");
+        reload?.();
+      } else if (movie) {
         await cinemaApi(
           `admin/movies/${movie.id}/sync`,
           {
@@ -116,7 +124,7 @@ export default function TmdbPanel({
           if (movie?.tmdb_id) inspect(movie.tmdb_id);
         }}
       >
-        {movie ? "再取得の内容を確認" : "TMDbで検索"}
+        {movie?.tmdb_id ? "再取得の内容を確認" : movie ? "TMDBを照合" : "TMDbで検索"}
       </button>
       {open && (
         <Dialog
@@ -127,7 +135,7 @@ export default function TmdbPanel({
             if (error && movie) reload?.();
           }}
         >
-          {!movie && (
+          {!movie?.tmdb_id && (
             <form
               className="desk-search"
               onSubmit={(event) => {
@@ -148,7 +156,7 @@ export default function TmdbPanel({
             >
               <label className="admin-field">
                 作品名
-                <input required name="query" maxLength={150} />
+                <input required name="query" defaultValue={movie?.title} maxLength={150} />
               </label>
               <button className="admin-button secondary" disabled={busy}>
                 検索
@@ -205,13 +213,13 @@ export default function TmdbPanel({
                 )}
               </dl>
               <div className="dialog-actions">
-                {!movie && (
+                {!movie?.tmdb_id && (
                   <button type="button" className="admin-button secondary" onClick={() => setPreview(null)}>
                     検索結果へ
                   </button>
                 )}
                 <button type="button" className="admin-button primary" disabled={busy} onClick={save}>
-                  {movie ? "同期する" : "非公開で取り込む"}
+                  {movie?.tmdb_id ? "同期する" : movie ? "同一作品と確認して統計を紐付ける" : "非公開で取り込む"}
                 </button>
               </div>
             </div>

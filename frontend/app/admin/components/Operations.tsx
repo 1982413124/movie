@@ -184,6 +184,7 @@ function Schedule({
   save: (e: React.FormEvent<HTMLFormElement>) => Promise<void>;
   reload: () => Promise<void>;
 }) {
+  const [limit,setLimit] = useState(80);
   const catalog = useAdminData<{ movies: Movie[] }>("movies");
   const missing = useSearchParams().get("issue") === "missing";
   if (catalog.error) return <ErrorState message={catalog.error} retry={catalog.reload} />;
@@ -215,7 +216,7 @@ function Schedule({
           {!outstanding.length && "該当なし"}
         </div>
       )}
-      <AutoSchedulePanel movies={movies} csrf={csrf} onComplete={reload} />
+      <AutoSchedulePanel screens={data.screens} movies={movies} csrf={csrf} onComplete={reload} />
       <form className="form-panel desk-form" key={editing?.id ?? "new"} onSubmit={save} ref={formRef}>
         <h2>{editing ? "上映回を編集" : "上映回を追加"}</h2>
         <p>終了時刻は作品の長さから計算します。前後の上映とは20分以上空けてください。</p>
@@ -305,10 +306,10 @@ function Schedule({
       </form>
       <label className="admin-field">
         上映日で絞り込み
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <input type="date" value={date} onChange={(e) => {setDate(e.target.value);setLimit(80)}} />
       </label>
       <div className="operation-list">
-        {visible.map((s) => (
+        {visible.slice(0,limit).map((s) => (
           <article className="operation-row" key={s.id}>
             <div>
               <p>
@@ -325,6 +326,7 @@ function Schedule({
             </button>
           </article>
         ))}
+        {visible.length>limit&&<button className="admin-button secondary" onClick={()=>setLimit(limit+80)}>さらに表示（残り{visible.length-limit}回）</button>}
         {!visible.length && <p>上映回はありません。</p>}
       </div>
     </>

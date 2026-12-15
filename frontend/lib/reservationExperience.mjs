@@ -3,37 +3,6 @@ export const MEMBER_REWARD_RULE = Object.freeze({
   rewardLabel: "Mサイズドリンク無料",
 });
 
-export const MEMBER_RANK_RULES = Object.freeze([
-  Object.freeze({
-    id: "bronze",
-    label: "ブロンズ",
-    spendTarget: 0,
-    visitTarget: 0,
-    benefitLabel: "予約履歴を確認",
-  }),
-  Object.freeze({
-    id: "silver",
-    label: "シルバー",
-    spendTarget: 5_000,
-    visitTarget: 1,
-    benefitLabel: "Sドリンク1杯無料",
-  }),
-  Object.freeze({
-    id: "gold",
-    label: "ゴールド",
-    spendTarget: 15_000,
-    visitTarget: 3,
-    benefitLabel: "Mドリンク1杯無料",
-  }),
-  Object.freeze({
-    id: "platinum",
-    label: "プラチナ",
-    spendTarget: 30_000,
-    visitTarget: 6,
-    benefitLabel: "ポップコーンS無料",
-  }),
-]);
-
 export const FOOD_PICKUP_RULE = Object.freeze({
   opensMinutesBefore: 20,
   closesMinutesBefore: 5,
@@ -63,32 +32,6 @@ function getJapanYearMonth(now = new Date()) {
 function getJapanMonthPrefix(now = new Date()) {
   const { year, monthText } = getJapanYearMonth(now);
   return year && monthText ? `${year}-${monthText}` : "";
-}
-
-function getPurchaseMonthPrefix(history) {
-  const rawValue = String(history?.purchasedAtRaw ?? "").trim();
-
-  if (rawValue) {
-    const normalizedValue = /(?:z|[+-]\d{2}:?\d{2})$/i.test(rawValue)
-      ? rawValue
-      : `${rawValue}Z`;
-    const purchasedAt = new Date(normalizedValue);
-
-    if (!Number.isNaN(purchasedAt.getTime())) {
-      return getJapanMonthPrefix(purchasedAt);
-    }
-  }
-
-  const formattedMatch = String(history?.purchasedAt ?? "").match(
-    /^(\d{4})[/-](\d{2})/,
-  );
-
-  if (formattedMatch) {
-    return `${formattedMatch[1]}-${formattedMatch[2]}`;
-  }
-
-  const showDate = String(history?.showDate ?? "");
-  return /^\d{4}-\d{2}/.test(showDate) ? showDate.slice(0, 7) : "";
 }
 
 export function getMonthlyBenefitPeriod(now = new Date()) {
@@ -137,7 +80,9 @@ export function isCanceledOrRefunded(history) {
 }
 
 export function isPaidReservation(history) {
-  return normalizeStatus(history?.paymentStatus) === "paid" && !isCanceledOrRefunded(history);
+  const order = normalizeStatus(history?.orderStatus);
+  return !["pending", "expired"].includes(order) &&
+    normalizeStatus(history?.paymentStatus) === "paid" && !isCanceledOrRefunded(history);
 }
 
 export function isUpcomingReservation(history, now = new Date()) {
@@ -187,75 +132,6 @@ export function calculateMonthlyMemberProgress(histories, now = new Date()) {
     target: MEMBER_REWARD_RULE.monthlyTarget,
     rewardLabel: MEMBER_REWARD_RULE.rewardLabel,
     ratio: Math.min(1, completed / MEMBER_REWARD_RULE.monthlyTarget),
-  };
-}
-
-export function calculateMonthlyRankSummary(histories, now = new Date()) {
-  const monthPrefix = getJapanMonthPrefix(now);
-  const purchaseIds = new Set();
-  const visitIds = new Set();
-  let amountSpent = 0;
-
-  for (const history of Array.isArray(histories) ? histories : []) {
-    const reservationId = String(history?.id ?? "").trim();
-
-    if (!reservationId || !isPaidReservation(history)) {
-      continue;
-    }
-
-    if (
-      !purchaseIds.has(reservationId) &&
-      getPurchaseMonthPrefix(history) === monthPrefix
-    ) {
-      const totalPrice = Number(history?.totalPrice ?? 0);
-      amountSpent += Number.isFinite(totalPrice)
-        ? Math.max(0, Math.floor(totalPrice))
-        : 0;
-      purchaseIds.add(reservationId);
-    }
-
-    const showStart = getShowStartDate(history);
-
-    if (
-      !visitIds.has(reservationId) &&
-      history?.showDate?.startsWith(monthPrefix) &&
-      showStart &&
-      showStart.getTime() <= now.getTime()
-    ) {
-      visitIds.add(reservationId);
-    }
-  }
-
-  const visitCount = visitIds.size;
-  let currentRankIndex = 0;
-
-  MEMBER_RANK_RULES.forEach((rank, index) => {
-    if (amountSpent >= rank.spendTarget && visitCount >= rank.visitTarget) {
-      currentRankIndex = index;
-    }
-  });
-
-  const nextRankIndex = currentRankIndex < MEMBER_RANK_RULES.length - 1
-    ? currentRankIndex + 1
-    : null;
-  const nextRank = nextRankIndex === null ? null : MEMBER_RANK_RULES[nextRankIndex];
-  const highestRank = MEMBER_RANK_RULES[MEMBER_RANK_RULES.length - 1];
-  const targetRank = nextRank ?? highestRank;
-
-  return {
-    amountSpent,
-    visitCount,
-    currentRankIndex,
-    currentRankId: MEMBER_RANK_RULES[currentRankIndex].id,
-    nextRankIndex,
-    remainingAmount: nextRank
-      ? Math.max(0, nextRank.spendTarget - amountSpent)
-      : 0,
-    remainingVisits: nextRank
-      ? Math.max(0, nextRank.visitTarget - visitCount)
-      : 0,
-    amountRatio: Math.min(1, amountSpent / targetRank.spendTarget),
-    visitRatio: Math.min(1, visitCount / targetRank.visitTarget),
   };
 }
 

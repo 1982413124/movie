@@ -23,6 +23,7 @@ def migrate():
         cur.execute(Path(__file__).with_name("database").joinpath("admin_operations_migration.sql").read_text(encoding="utf-8"))
         cur.execute(Path(__file__).with_name("database").joinpath("tmdb_catalog_migration.sql").read_text(encoding="utf-8"))
         cur.execute("CREATE TABLE IF NOT EXISTS cinema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+        cur.execute(Path(__file__).with_name("database").joinpath("planning_migration.sql").read_text(encoding="utf-8"))
         cur.execute("INSERT INTO cinema_migrations (name) VALUES ('existing-catalog-20260910') ON CONFLICT DO NOTHING RETURNING name")
         if cur.fetchone():
             catalog = json.loads(Path(__file__).with_name("database").joinpath("legacy_catalog.json").read_text(encoding="utf-8"))
@@ -47,8 +48,8 @@ def check_db():
     from movie_image_storage import IMAGE_FILENAME, REFERENCES
 
     with db_conn() as conn, conn.cursor() as cur:
-        cur.execute("SELECT count(*) FROM cinema_migrations WHERE name IN ('shared-images-20260915', 'movie-details-20260915', 'admin-operations-v1','tmdb-catalog-v1')")
-        if cur.fetchone()[0] != 4:
+        cur.execute("SELECT count(*) FROM cinema_migrations WHERE name IN ('shared-images-20260915', 'movie-details-20260915', 'admin-operations-v1','tmdb-catalog-v1','planning-v1')")
+        if cur.fetchone()[0] != 5:
             raise RuntimeError("Missing schema changes. Run migrate before starting the application.")
         cur.execute(f"SELECT DISTINCT url FROM ({REFERENCES}) r WHERE url LIKE '/api/cinema/media/%'")
         for url, in cur.fetchall():
@@ -117,7 +118,11 @@ if __name__ == "__main__":
     images = commands.add_parser("import-movie-images")
     images.add_argument("--directory", default=str(upload_path()))
     commands.add_parser("operations-worker")
-    commands.add_parser("sync-tmdb")
+    sync=commands.add_parser("sync-tmdb")
+    sync.add_argument("--dry-run",action="store_true")
+    sync.add_argument("--backfill",action="store_true")
+    commands.add_parser("recalculate-demand")
+    commands.add_parser("weekly-plan")
     commands.add_parser("refresh-memberships")
     commands.add_parser("mail-worker")
     commands.add_parser("send-emails")
@@ -141,14 +146,44 @@ if __name__ == "__main__":
         from tmdb_catalog import sync_catalog
         if os.getenv("MOVIE_IMAGE_STORAGE") == "database":
             check_db()
+        from datetime import datetime
+        from auto_schedule import JAPAN
+        from planner import PlanError
+        from plan_routes import weekly
+        from demand import recalculate
+        last_hour=None
+        last_day=None
         while True:
-            refresh_all()
-            if os.getenv("TMDB_READ_TOKEN"):
-                print(json.dumps(sync_catalog()), flush=True)
-            time.sleep(3600)
+            now=datetime.now(JAPAN)
+            if now.hour!=last_hour:
+                refresh_all()
+                last_hour=now.hour
+            if now.hour>=3 and now.date()!=last_day:
+                if os.getenv("TMDB_READ_TOKEN"):
+                    outcome=sync_catalog(daily=True)
+                    if outcome.get("busy"):
+                        time.sleep(60)
+                        continue
+                    print(json.dumps(outcome),flush=True)
+                else:
+                    recalculate()
+                if now.weekday()==int(os.getenv("HAL_WEEKLY_DAY","0")):
+                    try:
+                        weekly(now.date(),int(os.getenv("HAL_WEEKLY_DAYS","7")))
+                    except PlanError as exc:
+                        print(str(exc),flush=True)
+                last_day=now.date()
+            time.sleep(60)
     elif args.command == "sync-tmdb":
         from tmdb_catalog import sync_catalog
-        print(json.dumps(sync_catalog()), flush=True)
+        print(json.dumps(sync_catalog(dry=args.dry_run,backfill=args.backfill)),flush=True)
+    elif args.command=="recalculate-demand":
+        from demand import recalculate
+        print(recalculate())
+    elif args.command=="weekly-plan":
+        from movie_domain import japan_today
+        from plan_routes import weekly
+        print(weekly(japan_today(),int(os.getenv("HAL_WEEKLY_DAYS","7"))))
     elif args.command == "refresh-memberships":
         from membership import refresh_all
         refresh_all()

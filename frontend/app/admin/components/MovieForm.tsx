@@ -27,7 +27,7 @@ export default function MovieForm({ session, movieId }: { session: AdminSession;
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saveError, setSaveError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [automatic, setAutomatic] = useState(true);
+  const [automatic, setAutomatic] = useState(false);
   const [daily, setDaily] = useState(3);
   const [uploading, setUploading] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -92,7 +92,7 @@ export default function MovieForm({ session, movieId }: { session: AdminSession;
     <div className="admin-page-heading form-page-heading"><div><p className="eyebrow">{movieId ? "EDIT FILM" : "NEW FILM"}</p><h1>{movieId ? "作品を編集" : "新しい作品を追加"}</h1><p className="admin-muted">作品の魅力が伝わる情報を、ひとつずつ。</p></div><span className="required-note">任意と記載のある項目は省略できます</span></div>
     <form ref={formRef} onSubmit={submit} noValidate className="movie-form">
       <div className="form-columns"><div className="form-sections">
-        {source?.tmdb_id && <section className="form-panel desk-detail">
+        {source && <section className="form-panel desk-detail">
           <SyncStatus movie={source} />
           <p>手動で変更した項目は、次の同期でも上書きされません。</p>
           <TmdbPanel csrf={session.csrf_token} movie={source} disabled={dirty || busy || uploading} reload={load} />
@@ -110,7 +110,7 @@ export default function MovieForm({ session, movieId }: { session: AdminSession;
           </label>
         </div></section>
         <section className="form-panel"><div className="form-section-heading"><span>02</span><div><h2>サムネイル</h2><p>作品のポスターやキービジュアルを登録します。</p></div></div><ThumbnailInput value={form.poster_image} onChange={changePoster} onBusy={setUploading} onPreview={setPreview} csrf={session.csrf_token} error={errors.poster_image} disabled={busy} /></section>
-        <section className="form-panel"><div className="form-section-heading"><span>03</span><div><h2>上映情報</h2><p>上映状態は、この期間から自動で切り替わります。</p></div></div><div className="field-row">{field("screening_start", "上映開始日", "date")}{field("screening_end", "上映終了日", "date")}</div><div className="form-status-note"><StatusBadge status={status} /><span>日本時間の本日を基準に表示</span></div>{!movieId && <div style={{ marginTop: 20 }}><label style={{ display: "flex", alignItems: "center", gap: 10 }}><input type="checkbox" checked={automatic} onChange={event => setAutomatic(event.target.checked)} disabled={busy} style={{ width: 18, height: 18 }} />映画の追加と同時に上映回を自動で割り当てる</label>{automatic && <AutoScheduleSettings daily={daily} onDailyChange={setDaily} disabled={busy} />}{(errors.auto_schedule || errors.daily_showings) && <p className="field-error" role="alert">{errors.auto_schedule || errors.daily_showings}</p>}</div>}</section>
+        <section className="form-panel"><div className="form-section-heading"><span>03</span><div><h2>上映情報</h2><p>上映状態は、この期間から自動で切り替わります。</p></div></div><div className="field-row">{field("screening_start", "上映開始日", "date")}{field("screening_end", "上映終了日", "date")}</div><div className="form-status-note"><StatusBadge status={status} /><span>日本時間の本日を基準に表示</span></div>{!movieId && <div style={{ marginTop: 20 }}><label style={{ display: "flex", alignItems: "center", gap: 10 }}><input type="checkbox" checked={automatic} onChange={event => setAutomatic(event.target.checked)} disabled={busy} style={{ width: 18, height: 18 }} />上映回の下書きを作る（31日まで・公開には承認が必要）</label>{automatic && <AutoScheduleSettings daily={daily} onDailyChange={setDaily} disabled={busy} />}{(errors.auto_schedule || errors.daily_showings) && <p className="field-error" role="alert">{errors.auto_schedule || errors.daily_showings}</p>}</div>}</section>
         <section className="form-panel"><div className="form-section-heading"><span>04</span><div><h2>作品紹介</h2><p>あらすじと公式予告編を掲載します。</p></div></div><label className="admin-field">あらすじ<textarea name="synopsis" rows={6} value={form.synopsis} maxLength={10000} onChange={event => change("synopsis", event.target.value)} placeholder="物語のあらすじを入力してください。" aria-invalid={Boolean(errors.synopsis)} aria-describedby={errors.synopsis ? "synopsis-error" : undefined} disabled={busy} />{errors.synopsis && <span id="synopsis-error" className="field-error">{errors.synopsis}</span>}<small className="character-count">{form.synopsis.length.toLocaleString()} / 10,000</small></label>{field("trailer_url", "公式YouTube予告URL（任意）", "url", { placeholder: "https://www.youtube.com/watch?v=…", maxLength: 500 })}{form.trailer_url && !videoId && !errors.trailer_url && <p className="field-error">YouTube動画のURLを確認してください。</p>}{videoId && <iframe className="trailer-frame" src={`https://www.youtube-nocookie.com/embed/${videoId}`} title="公式予告編のプレビュー" allow="encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />}</section>
         <section className="form-panel">
           <div className="form-section-heading"><span>05</span><div><h2>キャスト・スタッフ・公式サイト</h2><p>空欄の項目は公開しません。</p></div></div>

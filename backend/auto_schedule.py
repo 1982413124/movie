@@ -1,10 +1,10 @@
-"""Allocate published showings without moving existing bookings or schedules."""
+"""Draft individual showings without moving existing bookings or schedules."""
 import uuid
 from collections import defaultdict
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from screening_service import TURNAROUND_MINUTES, ensure_screen_seats
+from screening_service import TURNAROUND_MINUTES
 
 JAPAN = ZoneInfo("Asia/Tokyo")
 OPEN_MINUTE = 10 * 60
@@ -124,28 +124,35 @@ def plan_showings(movie, screens, existing, *, daily_showings=DEFAULT_DAILY_SHOW
 def allocate_showings(cur, movie, daily_showings=DEFAULT_DAILY_SHOWINGS):
     now = datetime.now(JAPAN)
     first, last = scheduling_period(movie, now)
-    # Manual insertion locks a room too. Stable order prevents automatic runs
-    # for different films from taking the rooms in conflicting orders.
-    cur.execute("SELECT id, seat_count FROM screens WHERE is_active ORDER BY id FOR UPDATE")
-    screens = cur.fetchall()
-    cur.execute("""SELECT movie_id, screen_id, show_date, start_time, end_time FROM showings
-        WHERE show_date >= %s AND show_date <= %s ORDER BY show_date, start_time""", (first, last))
-    rows, result = plan_showings(movie, screens, cur.fetchall(), daily_showings=daily_showings, now=now)
-    if rows:
-        cur.executemany("""INSERT INTO showings (id, movie_id, screen_id, show_date, start_time, end_time)
-            VALUES (%s, %s, %s, %s, %s, %s)""",
-                        [("show-" + uuid.uuid4().hex, row["movie_id"], row["screen_id"], row["show_date"], row["start_time"], row["end_time"]) for row in rows])
-        used_screens = {row["screen_id"] for row in rows}
-        for screen in screens:
-            if screen["id"] in used_screens:
-                ensure_screen_seats(cur, screen)
-    return result
+    from plan_routes import snapshot,insert_plan
+    from planner import PlanError, validate
+    if first>last:
+        return plan_showings(movie,[],[],daily_showings=daily_showings,now=now)[1]
+    cfg=dict(first=first.isoformat(),last=last.isoformat(),trailer=0,step=SLOT_STEP,
+             rules={movie["id"]:{"max":daily_showings}})
+    try:
+        films,rooms,existing,baseline=snapshot(cur,cfg)
+        cur.execute("""SELECT movie_id,screen_id,show_date,start_time,
+            least(end_time,time '23:59:59') AS end_time FROM showings
+            WHERE show_date BETWEEN %s AND %s ORDER BY show_date,start_time""",(first,last))
+        rows,result=plan_showings(movie,list(rooms.values()),cur.fetchall(),daily_showings=daily_showings,now=now)
+        if rows:
+            slots=[dict(id=uuid.uuid4().hex,day=r["show_date"].isoformat(),movie=movie["id"],room=r["screen_id"],
+                        start=int(minute(r["start_time"])),end=int(minute(r["end_time"])),fixed=False,manual=False)
+                   for r in rows]
+            # Previously scheduled performances can already exceed a single-title target.
+            cfg["rules"][movie["id"]]={}
+            validate(cfg,films,rooms,existing,slots)
+            result["plan_id"]=insert_plan(cur,cfg,baseline,slots,dict(status="単作品",goals={}))
+        return result
+    except PlanError as exc:
+        raise ScheduleInputError(str(exc)) from None
 
 
 def schedule_message(result):
     if not result["first_date"]:
         return "上映期間が終了しているため、上映回は追加していません。"
-    message = f"上映回を{result['created_count']}回、自動で割り当てました。"
+    message = f"上映回を{result['created_count']}回、下書きに保存しました。公開には承認が必要です。"
     if result["unfilled_count"]:
         message += f"空き時間が足りないため、{len(result['unfilled_dates'])}日分で計{result['unfilled_count']}回を割り当てられませんでした。"
     elif not result["created_count"]:

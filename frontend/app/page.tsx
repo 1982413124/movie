@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CakeIcon, IdentificationIcon, QuestionMarkCircleIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import CampaignHeader from "./components/CampaignHeader";
@@ -11,6 +11,7 @@ import styles from "./components/FilmStage.module.css";
 
 export default function Home() {
   const guide = useRef<HTMLDialogElement>(null);
+  const [memberOpen, setMemberOpen] = useState(false);
   const member = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     function openGuide() {
@@ -23,9 +24,9 @@ export default function Home() {
 
   return <>
     <CampaignHeader />
-    <dialog className={styles.sheet} ref={member} aria-label="会員メニュー">
+    <dialog className={styles.sheet} ref={member} onClose={() => setMemberOpen(false)} aria-label="会員メニュー">
       <form method="dialog"><button aria-label="閉じる"><XMarkIcon /></button></form>
-      <HomeMemberPanel />
+      {memberOpen && <HomeMemberPanel />}
       <div className={styles.sheetActions}>
         <Link href="/mypage" className="cinema-button">マイページ・予約の確認</Link>
         <Link href="/login" className="cinema-text-link">ログイン</Link>
@@ -35,7 +36,7 @@ export default function Home() {
     <main id="today">
       <FilmStage>
         <nav className={styles.shortcuts} aria-label="よく使うメニュー">
-          <button onClick={() => member.current?.showModal()}><IdentificationIcon />会員メニュー</button>
+          <button onClick={() => { setMemberOpen(true); member.current?.showModal(); }}><IdentificationIcon />会員メニュー</button>
           <Link href="/food-menu"><CakeIcon />フードメニュー</Link>
           <button id="experience" onClick={() => guide.current?.showModal()}><QuestionMarkCircleIcon />予約の流れ</button>
         </nav>

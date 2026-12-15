@@ -75,7 +75,7 @@ def public_movie(movie_id):
 @movies.get("/admin/movies")
 @admin_required
 def admin_movies():
-    return jsonify({"movies": list_movies(admin=True)})
+    return jsonify({"movies": list_movies(admin=True,scope=request.args.get("scope","all"))})
 
 
 @movies.get("/admin/movies/<movie_id>")
@@ -103,7 +103,7 @@ def create_movie():
     payload, clean, problems = validated_input()
     if problems:
         return jsonify({"message": "入力内容を確認してください。", "errors": problems}), 422
-    automatic = payload.get("auto_schedule", True)
+    automatic = payload.get("auto_schedule", False)
     if type(automatic) is not bool:
         return jsonify({"message": "自動割り当ての設定を確認してください。", "errors": {"auto_schedule": "自動割り当ての設定を確認してください。"}}), 422
     try:
@@ -220,6 +220,11 @@ def delete_movie(movie_id):
             cur.execute("SELECT 1 FROM reservation_seats rs JOIN showings s ON s.id = rs.showing_id WHERE s.movie_id = %s LIMIT 1", (movie_id,))
             if cur.fetchone():
                 return failure("予約履歴のある作品は削除できません。上映終了後も履歴を保持します。", 409)
+            cur.execute("SELECT id FROM showings WHERE movie_id=%s ORDER BY id FOR UPDATE",(movie_id,))
+            cur.execute("""SELECT 1 FROM seat_holds h JOIN showings s ON s.id=h.showing_id
+                WHERE s.movie_id=%s AND h.expires_at>clock_timestamp() LIMIT 1""",(movie_id,))
+            if cur.fetchone():
+                return failure("仮押さえ中の作品は削除できません。",409)
             if row[1] is not None:
                 cur.execute("""INSERT INTO tmdb_releases(tmdb_id,excluded) VALUES(%s,TRUE)
                     ON CONFLICT(tmdb_id) DO UPDATE SET excluded=TRUE, jp_position=NULL""", (row[1],))

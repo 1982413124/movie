@@ -80,5 +80,10 @@ export function filterMovies(movies, query, status, sort = "updated") {
   const needle = query.trim().normalize("NFKC").toLocaleLowerCase("ja");
   return movies.filter(movie => (!status || status === "ALL" || movie.status === status) &&
     `${movie.title} ${movie.genre ?? ""}`.normalize("NFKC").toLocaleLowerCase("ja").includes(needle))
-    .sort((a, b) => sort === "title" ? a.title.localeCompare(b.title, "ja") : sort === "start" ? (a.screening_start ?? "9999").localeCompare(b.screening_start ?? "9999") : b.updated_at.localeCompare(a.updated_at));
+    .sort((a, b) => sort === "popular" ? (a.position ?? Infinity) - (b.position ?? Infinity) :
+      sort === "demand" ? (b.demand_score ?? -1) - (a.demand_score ?? -1) :
+      sort === "tmdb" ? (b.tmdb_popularity ?? -1) - (a.tmdb_popularity ?? -1) :
+      sort === "rate" ? (b.demand_basis?.rate ?? -1) - (a.demand_basis?.rate ?? -1) :
+      sort === "release" ? (a.release_date ?? "9999").localeCompare(b.release_date ?? "9999") :
+      sort === "title" ? a.title.localeCompare(b.title, "ja") : sort === "start" ? (a.screening_start ?? "9999").localeCompare(b.screening_start ?? "9999") : b.updated_at.localeCompare(a.updated_at));
 }

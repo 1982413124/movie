@@ -12,6 +12,8 @@ from reservation_policy import cancellation_info
 from movie_routes import movies
 from tmdb import tmdb
 from schedule_routes import schedule
+from plan_routes import plans
+from catalog_routes import catalog
 from membership import refresh_membership
 from screening_service import TICKET_PRICES
 from benefit_routes import benefits
@@ -33,6 +35,8 @@ app.register_blueprint(member_auth)
 app.register_blueprint(movies)
 app.register_blueprint(tmdb)
 app.register_blueprint(schedule)
+app.register_blueprint(plans)
+app.register_blueprint(catalog)
 app.register_blueprint(benefits)
 app.register_blueprint(holds)
 DEFAULT_THEATER_NAME = "HAL CINEMA 名古屋栄"

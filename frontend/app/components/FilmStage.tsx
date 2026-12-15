@@ -14,19 +14,6 @@ type Content = { id: number; title: string; body: string; link_url?: string; ima
 type PublicContent = { banners: Content[]; notices: Content[] };
 type Slide = { image: string; title: string; link?: string; movie?: MovieCardData };
 
-const picks = [
-  "劇場版 薬屋のひとりごと 亡妃の秘宝",
-  "VIVANT",
-  "魔法使いの夜",
-  "バイオレント・ナイト2",
-  "仮面ライダーカブト20th 天を継ぐもの",
-];
-
-function featureOrder(movie: MovieCardData) {
-  const pick = picks.indexOf(movie.title);
-  return pick >= 0 ? pick : picks.length + (movie.jpPosition ?? Infinity);
-}
-
 function Feature({ slides }: { slides: Slide[] }) {
   const [index, setIndex] = useState(0);
   const [failed, setFailed] = useState<string[]>([]);
@@ -34,7 +21,7 @@ function Feature({ slides }: { slides: Slide[] }) {
   const valid = slides.filter(slide => !failed.includes(slide.image));
   const available = [
     ...valid.filter(slide => !slide.movie),
-    ...valid.filter(slide => slide.movie).slice(0, 5),
+    ...valid.filter(slide => slide.movie).slice(0, 10),
   ];
   const count = available.length;
   useEffect(() => {
@@ -87,11 +74,9 @@ export default function FilmStage({ children }: { children: ReactNode }) {
   }, []);
   const slides: Slide[] = content.banners.filter(b => b.image_url)
     .map(b => ({ image: b.image_url, title: b.title, link: b.link_url }));
-  const candidates = catalog.movies
-    .filter(movie => movie.backdrop && (movie.isShowing || movie.releaseStatus === "upcoming"))
-    .sort((a, b) => Number(Boolean(b.bookingHref)) - Number(Boolean(a.bookingHref))
-      || Number(b.isShowing) - Number(a.isShowing)
-      || featureOrder(a) - featureOrder(b));
+  // Keep the public catalog's demand order, with reserves for unavailable images.
+  const candidates = catalog.movies.filter(movie =>
+    movie.backdrop && (movie.isShowing || movie.releaseStatus === "upcoming"));
   for (const movie of candidates) {
     slides.push({ image: movie.backdrop, title: movie.title, movie });
   }

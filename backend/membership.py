@@ -1,11 +1,12 @@
-"""JST calendar-month benefits. All transitions run under the member row lock."""
+"""Rolling JST membership ranks and calendar-month benefits. All transitions run under the member row lock."""
 
 from datetime import timedelta
 
 from database.db import db_conn
-from reservation_policy import now_jst
+from reservation_policy import JST, now_jst
 
-RANKS = (("silver", 5000, 1), ("gold", 15000, 3), ("platinum", 30000, 6))
+RANKS = (("bronze", "ブロンズ", 0), ("silver", "シルバー", 3),
+         ("gold", "ゴールド", 6), ("platinum", "プラチナ", 12))
 REWARDS = {
     "silver": "Sドリンク1杯無料",
     "gold": "Mドリンク1杯無料",
@@ -28,26 +29,31 @@ def refresh_membership(cur, user_id, *, at=None):
     current = cur.fetchone()
     if not current:
         return None
-    now = at or now_jst()
+    now = (at or now_jst()).astimezone(JST)
     month = now.date().replace(day=1)
     until = (month + timedelta(days=32)).replace(day=1)
-    # One row per order, irrespective of payment attempts, seats or food quantities.
+    # PostgreSQL clamps leap days to the last day of the target month.
+    # Completion is local cinema time, including showings ending at 24:00.
     cur.execute(
-        """WITH purchases AS (
-        SELECT o.id,o.created_at,o.total_amount,
-            min(sh.show_date+sh.start_time) AS starts
-        FROM orders o LEFT JOIN reservation_seats rs ON rs.order_id=o.id AND rs.released_at IS NULL
-        LEFT JOIN showings sh ON sh.id=rs.showing_id AND sh.show_date >= %s AND sh.show_date < %s
-        WHERE o.user_id=%s AND o.order_status='paid'
-          AND (SELECT payment_status FROM payments WHERE order_id=o.id ORDER BY id DESC LIMIT 1)='paid'
-        GROUP BY o.id
-    ) SELECT COALESCE(sum(total_amount) FILTER (WHERE created_at >= %s AND created_at < %s),0),
-        count(*) FILTER (WHERE starts <= %s AT TIME ZONE 'Asia/Tokyo'),count(starts) FROM purchases""",
-        (month, until, user_id, month, until, now),
+        """WITH valid AS (
+            SELECT DISTINCT o.id AS order_id, sh.id AS showing_id, sh.show_date,
+                   sh.show_date + sh.end_time AS finished
+            FROM orders o
+            JOIN reservation_seats rs ON rs.order_id=o.id AND rs.released_at IS NULL
+            JOIN showings sh ON sh.id=rs.showing_id
+            WHERE o.user_id=%s AND o.order_status='paid'
+              AND (SELECT payment_status FROM payments WHERE order_id=o.id
+                   ORDER BY id DESC LIMIT 1)='paid'
+        )
+        SELECT count(DISTINCT showing_id) FILTER (
+                   WHERE finished BETWEEN local_now - interval '12 months' AND local_now),
+               count(DISTINCT order_id) FILTER (WHERE show_date >= %s AND show_date < %s)
+        FROM valid CROSS JOIN (SELECT %s::timestamptz AT TIME ZONE 'Asia/Tokyo' AS local_now) t""",
+        (user_id, month, until, now),
     )
-    amount, visits, monthly = cur.fetchone()
-    qualified = [name for name, cost, count in RANKS if amount >= cost and visits >= count]
-    rank = qualified[-1] if qualified else "bronze"
+    visits, monthly = cur.fetchone()
+    qualified = [key for key, _, minimum in RANKS if visits >= minimum]
+    rank = qualified[-1]
     if (rank, month) != current:
         cur.execute("UPDATE users SET membership_rank=%s, rank_month=%s WHERE id=%s", (rank, month, user_id))
     if monthly >= 3:
@@ -76,6 +82,9 @@ def refresh_membership(cur, user_id, *, at=None):
                 record(cur, cur.fetchone()[0], "granted", now)
             continue
         benefit_id, state = previous
+        # Earned tier rewards survive a rolling downgrade until month end.
+        if kind != "monthly" and state == "available":
+            continue
         eligible = kind in qualified
         if state == "used" or eligible == (state == "available"):
             continue
@@ -84,7 +93,9 @@ def refresh_membership(cur, user_id, *, at=None):
             ("available" if eligible else "revoked", benefit_id),
         )
         record(cur, benefit_id, "restored" if eligible else "revoked", now)
-    return dict(month=month.isoformat(), rank=rank, amount=amount, visits=visits, monthly=monthly)
+    return dict(month=month.isoformat(), rank=rank, visits=visits, monthly=monthly,
+                ranks=[dict(id=k, label=label, minimum=n, benefit=REWARDS.get(k, "予約履歴を確認"))
+                       for k, label, n in RANKS])
 
 
 def refresh_all():
@@ -97,8 +108,8 @@ def refresh_all():
 
 
 def redeem(cur, user_id, benefit_id):
-    refresh_membership(cur, user_id)
     now = now_jst()
+    refresh_membership(cur, user_id, at=now)
     cur.execute(
         """UPDATE membership_benefits SET status='used',used_at=%s
         WHERE id=%s AND user_id=%s AND benefit_month=%s AND status='available' RETURNING id""",

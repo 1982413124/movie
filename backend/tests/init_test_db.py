@@ -29,4 +29,6 @@ with psycopg.connect(url) as conn:
     conn.execute(root.joinpath("backend/database/seat_holds_migration.sql").read_text(encoding="utf-8"))
     for name in ("shared_images", "movie_details", "admin_operations", "tmdb_catalog"):
         conn.execute(root.joinpath(f"backend/database/{name}_migration.sql").read_text(encoding="utf-8"))
+    conn.execute("CREATE TABLE IF NOT EXISTS cinema_migrations(name text PRIMARY KEY, applied_at timestamptz DEFAULT now())")
+    conn.execute(root.joinpath("backend/database/planning_migration.sql").read_text(encoding="utf-8"))
 print("Isolated test database initialized.")

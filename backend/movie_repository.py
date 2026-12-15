@@ -12,7 +12,10 @@ MOVIE_COLUMNS = """m.id, m.title, m.genre, m.duration_minutes, m.age_rating,
 
 
 SYNC_COLUMNS = """,m.tmdb_id,m.is_published,m.auto_sync_enabled,m.last_synced_at,
-    m.sync_attempted_at,m.sync_error,m.manual_fields"""
+    m.sync_attempted_at,m.sync_error,m.manual_fields,m.original_title,m.tmdb_popularity,
+    m.tmdb_vote_count,m.tmdb_vote_average,m.popularity_updated_at,m.demand_score,m.demand_basis,
+    m.demand_calculated_at,coalesce(m.candidate,m.is_published AND m.screening_start IS NOT NULL
+    AND m.screening_end IS NOT NULL) AS candidate"""
 
 
 def serialize_movie(row):
@@ -21,7 +24,7 @@ def serialize_movie(row):
     result["youtube_id"] = youtube_id(row["trailer_url"])
     for key in ("release_date", "screening_start", "screening_end", "created_at", "updated_at"):
         result[key] = row[key].isoformat() if row[key] else None
-    for key in ("last_synced_at", "sync_attempted_at"):
+    for key in ("last_synced_at", "sync_attempted_at", "popularity_updated_at","demand_calculated_at"):
         if row.get(key):
             result[key] = row[key].isoformat()
     if "manual_fields" in row:
@@ -33,7 +36,7 @@ def serialize_movie(row):
     return result
 
 
-def list_movies(*, admin=False, include_times=False, with_progress=False):
+def list_movies(*, scope="all", admin=False, include_times=False, with_progress=False):
     # The public catalog only needs dates and start times for its filters.
     times = """, COALESCE((SELECT json_agg(json_build_object('movie_id', s.movie_id,
         'show_date', s.show_date, 'start_time', s.start_time, 'presentation_type', s.presentation_type) ORDER BY s.show_date, s.start_time)
@@ -53,11 +56,26 @@ def list_movies(*, admin=False, include_times=False, with_progress=False):
                 AND database=(SELECT oid FROM pg_database WHERE datname=current_database())
                 AND objid=hashtext('hal-tmdb-catalog')::oid) AS updating""")
             updating = cur.fetchone()["updating"]
+        # Keep private demand metrics out of the public catalog. Only expose the ordering.
+        order = "m.demand_score DESC NULLS LAST, m.id" if include_times and not admin else "m.updated_at DESC, m.id"
         cur.execute(f"""SELECT {MOVIE_COLUMNS}{SYNC_COLUMNS if admin else ''},
             (SELECT count(*) FROM showings s WHERE s.movie_id = m.id) AS showing_count,
             EXISTS (SELECT 1 FROM reservation_seats rs JOIN showings s ON s.id = rs.showing_id WHERE s.movie_id = m.id) AS has_reservations{times}
-            FROM movies m WHERE (%s OR m.is_published) ORDER BY m.updated_at DESC, m.id""", (admin,))
+            FROM movies m WHERE (%s OR m.is_published) ORDER BY {order}""", (admin,))
         movies = [serialize_movie(row) for row in cur.fetchall()]
+        if admin:
+            from demand import ranking
+            today = japan_today().isoformat()
+            groups = {
+                "upcoming": lambda m: (m["release_date"] or "") > today,
+                "playing": lambda m: m["is_published"] and m["status"]=="NOW_SHOWING",
+                "candidate": lambda m: m["candidate"],
+                "pending": lambda m: not m["is_published"],
+                "unmatched": lambda m: not m["tmdb_id"],
+            }
+            if scope in groups:
+                movies = list(filter(groups[scope],movies))
+            ranking(movies)
         return {"movies": movies, "updating": updating} if with_progress else movies
 
 
@@ -80,7 +98,7 @@ def list_showings(cur, movie_id=None, *, admin=False, showing_id=None):
             FROM showing_ticket_prices WHERE showing_id=sh.id), '{}'::json) AS prices,"""
     cur.execute(f"""SELECT {extra} sh.id, sh.movie_id, m.title AS movie_title, sh.screen_id,
         sh.presentation_type, sh.publication_status, sc.name AS screen_name, sc.seat_count AS capacity, t.theater_name,
-        sh.show_date::text, sh.start_time::text, sh.end_time::text,
+        sh.show_date::text, sh.start_time::text, sh.end_time::text, sh.trailer_minutes, sh.cleaning_minutes,
         (SELECT count(*) FROM reservation_seats rs JOIN orders o ON o.id = rs.order_id
             WHERE rs.showing_id = sh.id AND rs.released_at IS NULL
             AND o.order_status IN ('pending', 'paid')) AS reserved_count,

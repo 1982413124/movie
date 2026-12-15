@@ -149,11 +149,20 @@ class AutoScheduleApiTest(unittest.TestCase):
             cur.execute("SELECT id, movie_id, screen_id, show_date, start_time, end_time FROM showings ORDER BY show_date, start_time")
             return [row for row in cur.fetchall() if movie_id is None or row[1] == movie_id]
 
-    def test_default_create_is_published_and_bookable(self):
-        result = self.client.post("/api/admin/movies", json=self.payload, headers=self.headers)
+    def approve(self,response):
+        plan=response.json["auto_schedule"]
+        if plan["created_count"]:
+            result=self.client.post(f"/api/admin/plans/{plan['plan_id']}/publish",json={"version":1},headers=self.headers)
+            self.assertEqual(result.status_code,200,result.json)
+
+    def test_auto_create_requires_approval_before_booking(self):
+        result = self.client.post("/api/admin/movies", json={**self.payload,"auto_schedule":True}, headers=self.headers)
         self.assertEqual(result.status_code, 201, result.json)
         self.assertEqual(result.json["auto_schedule"]["created_count"], 6)
         movie = result.json["movie"]
+        self.assertFalse(self.showings())
+        self.approve(result)
+        self.approve(result)
         detail = self.client.get(f"/api/movies/{movie['id']}").json
         self.assertEqual(len(detail["showings"]), 6)
         self.assertEqual(self.client.get("/api/movies").json[0]["id"], movie["id"])
@@ -177,16 +186,18 @@ class AutoScheduleApiTest(unittest.TestCase):
         self.assertEqual(self.showings(), [])
         first = self.auto(movie["id"], daily_showings=1)
         self.assertEqual(first.json["auto_schedule"]["created_count"], 2)
+        self.approve(first)
         before_ids = {row[0] for row in self.showings()}
         second = self.auto(movie["id"], daily_showings=3)
         self.assertEqual(second.json["auto_schedule"]["created_count"], 4)
+        self.approve(second)
         self.assertTrue(before_ids <= {row[0] for row in self.showings()})
         self.assertEqual(self.auto(movie["id"]).json["auto_schedule"]["created_count"], 0)
 
     def test_missing_rooms_saves_movie_and_reports_every_unfilled_day(self):
         with db_conn() as conn, conn.cursor() as cur:
             cur.execute("DELETE FROM screens")
-        result = self.client.post("/api/admin/movies", json=self.payload, headers=self.headers)
+        result = self.client.post("/api/admin/movies", json={**self.payload,"auto_schedule":True}, headers=self.headers)
         self.assertEqual(result.status_code, 201, result.json)
         report = result.json["auto_schedule"]
         self.assertEqual((report["created_count"], report["unfilled_count"]), (0, 6))
@@ -197,20 +208,14 @@ class AutoScheduleApiTest(unittest.TestCase):
         for changes in ({"daily_showings": True}, {"daily_showings": 7}, {"auto_schedule": "true"},
                         {"screening_end": (self.day + timedelta(days=366)).isoformat()}):
             with self.subTest(changes=changes):
-                result = self.client.post("/api/admin/movies", json={**self.payload, **changes}, headers=self.headers)
+                result = self.client.post("/api/admin/movies", json={**self.payload, "auto_schedule":True, **changes}, headers=self.headers)
                 self.assertEqual(result.status_code, 422, result.json)
                 self.assertEqual(self.client.get("/api/movies").json, [])
         self.assertEqual(self.auto("absent").status_code, 404)
 
     def test_transaction_rolls_back_movie_showings_and_seats_on_failure(self):
-        from screening_service import ensure_screen_seats
-
-        def fail_after_seats(cur, screen):
-            ensure_screen_seats(cur, screen)
-            raise RuntimeError("injected storage failure")
-
-        with patch("auto_schedule.ensure_screen_seats", side_effect=fail_after_seats):
-            response = self.client.post("/api/admin/movies", json=self.payload, headers=self.headers)
+        with patch("plan_routes.insert_plan", side_effect=RuntimeError("injected")):
+            response = self.client.post("/api/admin/movies", json={**self.payload,"auto_schedule":True}, headers=self.headers)
         self.assertEqual(response.status_code, 503)
         self.assertNotIn("injected", response.text)
         with db_conn() as conn, conn.cursor() as cur:
@@ -231,7 +236,7 @@ class AutoScheduleApiTest(unittest.TestCase):
 
     def test_manual_showings_obey_same_twenty_minute_clearance(self):
         movie = self.create()
-        self.assertEqual(self.auto(movie["id"], daily_showings=1).status_code, 200)
+        self.approve(self.auto(movie["id"], daily_showings=1))
         data = {"movie_id": movie["id"], "screen_id": "test-screen", "show_date": self.day.isoformat()}
         self.assertEqual(self.client.post("/api/admin/showings", json={**data, "start_time": "12:09"}, headers=self.headers).status_code, 409)
         self.assertEqual(self.client.post("/api/admin/showings", json={**data, "start_time": "12:10"}, headers=self.headers).status_code, 201)
@@ -261,14 +266,17 @@ class AutoScheduleApiTest(unittest.TestCase):
     def test_concurrent_new_movies_cannot_overbook_a_room(self):
         responses = self.concurrent_requests([("/api/admin/movies", {**self.payload, "title": title}) for title in ("A", "B")])
         self.assertEqual([response.status_code for response in responses], [201, 201])
-        self.assert_rooms_do_not_overlap()
+        self.assertFalse(self.showings())
 
     def test_concurrent_fill_of_same_movie_is_idempotent(self):
         movie = self.create()
         path = f"/api/admin/movies/{movie['id']}/auto-schedule"
         responses = self.concurrent_requests([(path, {}), (path, {})])
         self.assertEqual([response.status_code for response in responses], [200, 200])
-        self.assertEqual(sorted(response.json["auto_schedule"]["created_count"] for response in responses), [0, 6])
+        self.assertFalse(self.showings())
+        self.approve(responses[0])
+        other=responses[1].json["auto_schedule"]["plan_id"]
+        self.assertEqual(self.client.post(f"/api/admin/plans/{other}/publish",json={"version":1},headers=self.headers).status_code,409)
         self.assertEqual(len(self.showings()), 6)
         self.assert_rooms_do_not_overlap()
 
@@ -280,7 +288,7 @@ class AutoScheduleApiTest(unittest.TestCase):
             (f"/api/admin/movies/{movie['id']}/auto-schedule", {}),
             ("/api/admin/showings", {"movie_id": another["id"], "screen_id": "test-screen", "show_date": self.day.isoformat(), "start_time": "10:00"})])
         self.assertEqual(responses[0].status_code, 200, responses[0].json)
-        self.assertIn(responses[1].status_code, (201, 409))
+        self.assertEqual(responses[1].status_code,201)
         self.assert_rooms_do_not_overlap()
 
 

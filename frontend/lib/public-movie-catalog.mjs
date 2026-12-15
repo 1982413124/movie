@@ -46,7 +46,7 @@ export function toScreening(showing, now = new Date()) {
   const screening = {
     salesStopped: showing.publication_status === "stopped",
     id: showing.id, movieId: showing.movie_id, label: showing.start_time.slice(0, 5),
-    startTime: showing.start_time.slice(0, 5), endTime: showing.end_time.slice(0, 5), endDayOffset: 0,
+    startTime: showing.start_time.slice(0, 5), endTime: showing.end_time.startsWith("24:") ? "00:00" : showing.end_time.slice(0, 5), endDayOffset: showing.end_time.startsWith("24:") ? 1 : 0,
     dateId: showing.show_date, dateLabel: formatCinemaDate(showing.show_date, true),
     screenId: showing.screen_id, screenName: showing.screen_name + (showing.presentation_type === "subtitled" ? "（字幕）" : showing.presentation_type === "dubbed" ? "（吹替）" : ""), theaterName: showing.theater_name,
     capacity: showing.capacity, remainingSeats, prices: showing.prices,

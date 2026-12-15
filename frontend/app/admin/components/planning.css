@@ -1,0 +1,193 @@
+.planning {
+  margin-bottom: 20px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 13px;
+}
+.planning h2,
+.planning h3 {
+  font-size: 17px;
+  font-weight: 650;
+}
+.planning p,
+.planning small {
+  font-size: 12px;
+  color: var(--admin-muted);
+  margin: 6px 0;
+}
+.planning fieldset {
+  min-width: 0;
+}
+.planning .desk-actions {
+  margin: 12px 0;
+}
+.planning select,
+.planning input:not([type="checkbox"]) {
+  max-width: 100%;
+  border: 1px solid var(--admin-line);
+  border-radius: 6px;
+  background: white;
+  padding: 7px 9px;
+  color: var(--admin-ink);
+  font-size: 12px;
+}
+.planning input[type="number"] {
+  width: 67px;
+}
+.planning summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 10px 0;
+  border-top: 1px solid #dee3e7;
+}
+.planning button:not(:disabled) {
+  cursor: pointer;
+}
+.planning button:disabled {
+  cursor: default;
+}
+.room-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(350px, 100%), 1fr));
+  gap: 6px;
+}
+.room-options > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.room-options label {
+  min-width: 112px;
+}
+.candidate-options {
+  max-height: 310px;
+  overflow: auto;
+  margin: 10px 0;
+  padding-inline: 12px;
+  background: #f4f6f8;
+}
+.candidate-options .desk-actions {
+  gap: 7px;
+  font-size: 12px;
+  border-bottom: 1px solid #dce2e6;
+  padding-bottom: 10px;
+}
+.candidate-options label:first-child {
+  min-width: 160px;
+  flex: 1;
+}
+.plan-preview {
+  border-top: 1px solid var(--admin-line);
+  margin-top: 20px;
+  padding-top: 8px;
+}
+.plan-scroll {
+  overflow: auto;
+  border: 1px solid #d9dfe4;
+  border-radius: 8px;
+  max-height: 720px;
+}
+.plan-track {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  border-bottom: 1px solid #dde2e6;
+  font-size: 12px;
+}
+.plan-track > b {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: #f6f8fa;
+  padding: 10px;
+  align-content: center;
+}
+.plan-track > div {
+  position: relative;
+  overflow: hidden;
+  background-image: linear-gradient(to right, #e2e6e9 1px, transparent 1px);
+}
+.plan-track:not(:first-child) {
+  min-height: 77px;
+}
+.plan-track span {
+  position: absolute;
+  top: 10px;
+  padding-left: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.plan-track button,
+.plan-track i {
+  position: absolute;
+  inset-block: 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-align: left;
+}
+.plan-track button {
+  background: #d3e9fb;
+  color: #174878;
+  padding: 4px 7px;
+  border-radius: 5px;
+  border-left: 3px solid #4687bd;
+}
+.plan-track button.old {
+  background: #eceff1;
+  color: #424e57;
+  border-color: #95a0aa;
+}
+.plan-track button.manual {
+  background: #d0ece4;
+  color: #174f40;
+  border-color: #408a78;
+}
+.plan-track button.fixed {
+  background: #f6e7c9;
+  color: #77500c;
+  border-color: #c48f33;
+}
+.plan-track button:not(:disabled):hover {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.plan-track i {
+  background: repeating-linear-gradient(120deg, transparent 0 4px, #e0e5ea 4px 6px);
+}
+.plan-track strong,
+.plan-track small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.plan-track small {
+  font-size: 11px;
+  color: inherit;
+  margin: 0;
+}
+.slot-editor {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0 0;
+}
+.plan-track button[data-compact="true"] {
+  padding: 0;
+  text-align: center;
+  font-size: 10px;
+}
+.plan-track button.old {
+  opacity: 1;
+  cursor: help;
+  color: #394753;
+}
+.plan-preview .plan-inspect {
+  margin: 8px 0;
+  padding: 6px 10px;
+  border-left: 3px solid #4687bd;
+  background: #eef5fb;
+  color: #20374b;
+}
+.plan-track button small {
+  font-variant-numeric: tabular-nums;
+}
+.catalog-actions small {
+  font-size: 12px;
+}

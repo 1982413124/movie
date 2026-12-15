@@ -1,5 +1,6 @@
 "use client";
 import CinemaMark from "./CinemaMark";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -16,7 +17,15 @@ export default function SiteFooter() {
           <Link href="/theater">劇場案内</Link><Link href="/guide">ご利用ガイド</Link><Link href="/guide#credits">作品データ</Link>
         </nav>
       </div>
-      <div className="cinema-container border-t border-[var(--border-soft)] py-5 text-xs text-[var(--text-muted)]">© HAL CINEMA</div>
+      <div className="cinema-container flex flex-wrap items-center justify-between gap-5 border-t border-[var(--border-soft)] py-5 text-xs text-[var(--text-muted)]">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <a href="https://www.themoviedb.org/" className="rounded bg-[#032541] px-3 py-2">
+            <Image src="/tmdb.svg" alt="The Movie Database (TMDB)" width={108} height={14} unoptimized />
+          </a>
+          <p lang="en" className="leading-5">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+        </div>
+        <span>© HAL CINEMA</span>
+      </div>
     </footer>
   );
 }

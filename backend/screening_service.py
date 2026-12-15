@@ -9,13 +9,13 @@ TICKET_PRICES = """SELECT t.id, t.label, COALESCE(p.price, t.current_price) AS p
     ON p.ticket_type_id=t.id AND p.showing_id=%s"""
 
 
-def room_has_conflict(cur, screen_id, show_date, start, end, exclude=None):
-    clearance = timedelta(minutes=TURNAROUND_MINUTES)
+def room_has_conflict(cur, screen_id, show_date, start, end, exclude=None, cleaning=TURNAROUND_MINUTES):
+    clearance = timedelta(minutes=cleaning)
     cur.execute("""SELECT 1 FROM showings WHERE screen_id = %s AND id IS DISTINCT FROM %s
         AND show_date BETWEEN %s::date - 1 AND %s::date + 1
-        AND show_date + start_time < %s AND show_date + end_time > %s LIMIT 1""",
+        AND show_date + start_time < %s AND show_date + end_time + cleaning_minutes * interval '1 minute' > %s LIMIT 1""",
                 (screen_id, exclude, show_date, show_date, datetime.combine(show_date, end) + clearance,
-                 datetime.combine(show_date, start) - clearance))
+                 datetime.combine(show_date, start)))
     return cur.fetchone() is not None
 
 

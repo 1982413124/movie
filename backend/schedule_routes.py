@@ -125,7 +125,13 @@ def save_showing(showing_id=None):
         movie = cur.fetchone()
         if not movie or not movie["duration_minutes"] or not movie["screening_start"] or not movie["screening_end"] or not movie["screening_start"] <= show_date <= movie["screening_end"]:
             return failure("作品の上映期間内の日付を選んでください。", 422)
-        end = start + timedelta(minutes=movie["duration_minutes"])
+        trailer,cleaning=0,20
+        if showing_id:
+            cur.execute("SELECT trailer_minutes,cleaning_minutes FROM showings WHERE id=%s",(showing_id,))
+            timing=cur.fetchone()
+            if timing:
+                trailer,cleaning=timing["trailer_minutes"],timing["cleaning_minutes"]
+        end = start + timedelta(minutes=movie["duration_minutes"]+trailer)
         if end.date() != start.date():
             return failure("日付をまたぐ上映は登録できません。", 422)
         if prices:
@@ -146,20 +152,21 @@ def save_showing(showing_id=None):
             return failure("スクリーンが見つかりません。", 422)
         values = (movie["id"], screen["id"], show_date, start.time(), end.time())
         if showing_id:
-            cur.execute("SELECT * FROM showings WHERE id=%s FOR UPDATE", (showing_id,))
+            cur.execute("""SELECT movie_id,screen_id,show_date,start_time,end_time::text,
+                presentation_type,updated_at FROM showings WHERE id=%s FOR UPDATE""", (showing_id,))
             old = cur.fetchone()
             if not old or old["updated_at"].isoformat() != payload.get("updated_at"):
                 return failure("上映回が更新されています。再読み込みしてください。", 409)
             if datetime.combine(
                     old["show_date"], old["start_time"], ZoneInfo("Asia/Tokyo")) <= datetime.now(ZoneInfo("Asia/Tokyo")):
                 return failure("開始済みの上映は編集できません。", 409)
-            if payload.get("presentation_type",old["presentation_type"]) != old["presentation_type"] or values != tuple(old[k] for k in ("movie_id","screen_id","show_date","start_time","end_time")):
+            if payload.get("presentation_type",old["presentation_type"]) != old["presentation_type"] or values[:-1] != tuple(old[k] for k in ("movie_id","screen_id","show_date","start_time")) or str(values[-1])!=old["end_time"]:
                 cur.execute("""SELECT 1 FROM reservation_seats WHERE showing_id=%s UNION ALL
                     SELECT 1 FROM seat_holds WHERE showing_id=%s AND expires_at>clock_timestamp() LIMIT 1""",
                             (showing_id, showing_id))
                 if cur.fetchone():
                     return failure("予約履歴または仮押さえがあるため、料金と販売状態だけ変更できます。", 409)
-        if room_has_conflict(cur, screen["id"], show_date, start.time(), end.time(), showing_id):
+        if room_has_conflict(cur, screen["id"], show_date, start.time(), end.time(), showing_id, cleaning):
             return failure("このスクリーンの上映が重なるか、上映間隔が20分未満になります。", 409)
         editing = bool(showing_id)
         if editing:
@@ -186,6 +193,10 @@ def save_showing(showing_id=None):
 def delete_showing(showing_id):
     try:
         with db_conn() as conn, conn.cursor() as cur:
+            cur.execute("SELECT id FROM showings WHERE id=%s FOR UPDATE",(showing_id,))
+            cur.execute("SELECT 1 FROM seat_holds WHERE showing_id=%s AND expires_at>now() LIMIT 1",(showing_id,))
+            if cur.fetchone():
+                return failure("仮押さえ中の上映回は削除できません。",409)
             cur.execute("DELETE FROM showings WHERE id = %s RETURNING id", (showing_id,))
             if not cur.fetchone():
                 return failure("上映回が見つかりません。", 404)

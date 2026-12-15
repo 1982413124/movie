@@ -54,7 +54,7 @@ async function forward(request: Request, context: Context) {
     }
     const upstream = await fetch(`${backendUrl()}/api/${path.join("/")}${new URL(request.url).search}`, {
       method: request.method, headers, body: body as BodyInit | undefined,
-      cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(15000),
+      cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(path[1] === "plans" ? 90000 : 15000),
     });
     const outgoing = new Headers({ "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
     for (const name of ["content-type", "set-cookie"]) {

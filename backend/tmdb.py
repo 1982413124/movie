@@ -1,6 +1,9 @@
 """TMDb transport and movie metadata shared by staff and the catalog worker."""
 
 import hashlib
+import time
+import math
+from email.utils import parsedate_to_datetime
 import io
 import json
 import os
@@ -8,7 +11,8 @@ import re
 import uuid
 from datetime import date, datetime
 from http.client import HTTPException, HTTPSConnection
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
+from urllib.request import proxy_bypass
 
 from flask import Blueprint, jsonify, request
 from PIL import Image
@@ -23,6 +27,7 @@ from movie_image_storage import image_exists, imported_filename, store_imported_
 
 tmdb = Blueprint("tmdb", __name__, url_prefix="/api/admin")
 SYNC_FIELDS = (
+    "age_rating",
     "title",
     "synopsis",
     "genre",
@@ -52,15 +57,41 @@ def headers(response):
 
 
 def read_source(host, path, limit, headers=None, *, timeout=6):
+    for attempt in range(3):
+        try:
+            return request_once(host, path, limit, headers, timeout)
+        except PauseSync as exc:
+            delay = getattr(exc, "delay", 2**attempt)
+            if attempt == 2 or delay > 15:
+                raise
+            time.sleep(delay)
+
+
+def request_once(host, path, limit, headers, timeout):
     # Do not follow redirects. Only the metadata endpoint is given authorization.
-    client = HTTPSConnection(host, timeout=timeout)
+    proxy = urlsplit(os.getenv("HTTPS_PROXY", ""))
+    if proxy.scheme == "http" and proxy.hostname and not proxy_bypass(host):
+        client = HTTPSConnection(proxy.hostname, proxy.port or 80, timeout=timeout)
+        client.set_tunnel(host, 443)
+    else:
+        client = HTTPSConnection(host, timeout=timeout)
     try:
         client.request("GET", path, headers=headers or {})
         response = client.getresponse()
         if response.status in (401, 403):
-            raise PauseSync("TMDbの認証に失敗しました。サーバーの設定を確認してください。")
+            problem = PauseSync("TMDbの認証に失敗しました。サーバーの設定を確認してください。")
+            problem.delay = math.inf
+            raise problem
         if response.status == 429:
-            raise PauseSync("TMDbの利用上限に達しました。時間をおいて再試行してください。")
+            problem = PauseSync("TMDbの利用上限に達しました。時間をおいて再試行してください。")
+            retry = response.getheader("Retry-After")
+            if retry:
+                try:
+                    problem.delay = int(retry) if retry.isdecimal() else max(
+                        0, parsedate_to_datetime(retry).timestamp() - time.time())
+                except (TypeError, ValueError, OverflowError):
+                    problem.delay = math.inf
+            raise problem
         if response.status >= 500:
             raise PauseSync("TMDbのサービスで障害が発生しています。時間をおいて再試行してください。")
         if response.status != 200:
@@ -228,12 +259,18 @@ def details(source_id, *, syncing=False, include_trailer=True, candidates=None):
                             continue
                         day = datetime.fromisoformat(stamp).date()
                         if 1900 <= day.year <= 2200:
-                            dates.append(day)
+                            dates.append((3 - entry["type"], day, text(entry.get("certification"), 20)))
                     except ValueError:
                         continue
     if dates:
-        result["release_date"] = min(dates)
-    return {key: value for key, value in result.items() if value}
+        _, result["release_date"], result["age_rating"] = min(dates)
+    result["original_title"] = text(raw.get("original_title"), 255)
+    result = {key: value for key, value in result.items() if value}
+    for key, maximum in (("popularity", 1e30), ("vote_average", 10), ("vote_count", 2**63-1)):
+        value = raw.get(key)
+        if type(value) in (int, float) and 0 <= value <= maximum and (key != "vote_count" or type(value) is int):
+            result["tmdb_" + key] = value
+    return result
 
 
 @tmdb.get("/tmdb/search")
@@ -266,8 +303,14 @@ def search():
     )
 
 
+def stamp_popularity(values):
+    if "tmdb_popularity" in values:
+        from datetime import timezone
+        values["popularity_updated_at"] = datetime.now(timezone.utc)
+
+
 def revision(values):
-    payload = json.dumps(values, sort_keys=True, default=str)
+    payload = json.dumps({k:v for k,v in values.items() if not k.startswith("tmdb_")}, sort_keys=True, default=str)
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
@@ -294,6 +337,7 @@ def import_movie(source_id):
     try:
         with db_conn() as conn, conn.cursor() as cur:
             store_images(cur, values, images)
+            stamp_popularity(values)
             cur.execute(
                 f"""INSERT INTO movies (id,tmdb_id,is_published,auto_sync_enabled,last_synced_at,
                 sync_attempted_at,{",".join(values)}) VALUES (%s,%s,FALSE,TRUE,now(),now(),{",".join(["%s"] * len(values))})""",
@@ -366,6 +410,7 @@ def sync_one(movie_id, *, version=None, expected_revision=None, restore=()):
             return "skipped"
         if candidates:
             save_candidates(cur, movie_id, before[0], candidates)
+        stamp_popularity(incoming)
         incoming["manual_fields"] = sorted(protected)
         assignments = ",".join(f"{field}=%s" for field in incoming)
         cur.execute(
@@ -375,6 +420,35 @@ def sync_one(movie_id, *, version=None, expected_revision=None, restore=()):
             (*incoming.values(), movie_id),
         )
     return "success"
+
+
+@tmdb.post("/movies/<movie_id>/link")
+@admin_required
+def link_movie(movie_id):
+    data=request.get_json(silent=True)
+    if not isinstance(data,dict) or type(data.get("source")) is not int:
+        return failure("照合する作品を選んでください。",422)
+    source=data["source"]
+    values=details(source)
+    if revision(values)!=data.get("revision"):
+        return failure("作品情報が変わりました。再度確認してください。",409)
+    stats={k:v for k,v in values.items() if k.startswith("tmdb_")}
+    stamp_popularity(stats)
+    stats.update(tmdb_id=source, manual_fields=list(SYNC_FIELDS))
+    try:
+        with db_conn() as db:
+            row=db.execute("SELECT updated_at FROM movies WHERE id=%s AND tmdb_id IS NULL FOR UPDATE",
+                           (movie_id,)).fetchone()
+            if not row or row[0].isoformat()!=data.get("updated_at"):
+                return failure("作品を再読み込みしてください。",409)
+            fields=",".join(f"{k}=%s" for k in stats)
+            db.execute(f"UPDATE movies SET {fields},updated_at=clock_timestamp() WHERE id=%s",
+                       (*stats.values(),movie_id))
+    except errors.UniqueViolation:
+        return failure("このTMDB作品は登録済みです。",409)
+    from demand import recalculate
+    recalculate()
+    return jsonify(message="照合結果を保存しました。")
 
 
 @tmdb.post("/movies/<movie_id>/sync")

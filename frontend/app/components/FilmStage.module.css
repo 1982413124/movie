@@ -5,11 +5,11 @@
 }
 .sheet form { display:flex; justify-content:flex-end; }
 .sheet[aria-label] { padding:0 clamp(10px, 2.5vw, 24px) 12px; }
-.sheet[aria-label] form { position:sticky; top:0; z-index:2; background:var(--page-bg); }
-.sheet[aria-label] :global(.member-pass-card) { padding:clamp(12px, 2.4vw, 28px); background:var(--surface-bg); box-shadow:var(--surface-shadow); }
+.sheet[aria-label] form { position:sticky; top:0; z-index:2; background:var(--surface-bg); }
+.sheet[aria-label] { max-width:980px; border-radius:0; background:var(--surface-bg); box-shadow:none; }
 .sheet form button { display:grid; place-items:center; width:44px; height:44px; }
 .sheet::backdrop { background:#07101ac7; }
-.sheet:has([aria-labelledby="member-home-title"]) .sheetActions a:not(:first-child) { display:none; }
+.sheet:has([aria-labelledby="member-home-title"]) .sheetActions { display:none; }
 .sheet[aria-labelledby] { max-width:660px; }
 .sheet h2 { font-size:22px; font-weight:650; }
 .sheet ol { list-style:decimal inside; margin-block:1rem; line-height:2.3; }

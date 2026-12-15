@@ -5,7 +5,7 @@ import { useRef, useState, type KeyboardEvent } from "react";
 
 import { formatMemberSince, maskEmail, maskPhone } from "@/lib/memberProfile.mjs";
 
-import MemberIcon, { type MemberIconName } from "./MemberIcon";
+import MemberIcon from "./MemberIcon";
 import MemberRankPanel, { type MemberRankSummary } from "./MemberRankPanel";
 
 type BenefitState = "error" | "loading" | "ready";
@@ -18,20 +18,14 @@ type MemberPassProps = {
   memberName: string;
   onLogout: () => void;
   onRetry: () => void;
-  periodLabel: string;
   phone?: string;
   rankSummary: MemberRankSummary | null;
 };
 
 const memberTabs = [
-  { id: "benefits", label: "ランク・特典", icon: "gift", tone: "benefit" },
-  { id: "profile", label: "会員情報", icon: "user", tone: "member" },
-] satisfies ReadonlyArray<{
-  id: MemberTabId;
-  label: string;
-  icon: MemberIconName;
-  tone: "benefit" | "member";
-}>;
+  { id: "benefits", label: "ランク・特典" },
+  { id: "profile", label: "会員情報" },
+] as const;
 
 export default function MemberPass({
   benefitState,
@@ -40,7 +34,6 @@ export default function MemberPass({
   memberName,
   onLogout,
   onRetry,
-  periodLabel,
   phone,
   rankSummary,
 }: MemberPassProps) {
@@ -80,7 +73,7 @@ export default function MemberPass({
   };
 
   return (
-    <article className="member-pass-card min-w-0 overflow-hidden p-5 sm:p-7">
+    <article className="member-pass-card min-w-0">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <h2 className="text-xl font-bold text-[var(--member-card-text)]">会員エリア</h2>
       </header>
@@ -89,7 +82,7 @@ export default function MemberPass({
         role="tablist"
         aria-label="会員エリアの表示"
         aria-orientation="horizontal"
-        className="member-tab-list mt-5"
+        className="member-tab-list mt-2"
       >
         {memberTabs.map((tab, index) => {
           const isSelected = activeTab === tab.id;
@@ -101,7 +94,6 @@ export default function MemberPass({
                 tabRefs.current[index] = node;
               }}
               id={`member-tab-${tab.id}`}
-              data-tone={tab.tone}
               type="button"
               role="tab"
               aria-controls={`member-panel-${tab.id}`}
@@ -111,11 +103,6 @@ export default function MemberPass({
               onKeyDown={(event) => handleTabKeyDown(event, index)}
               className="member-tab focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[var(--focus-ring)]"
             >
-              <span
-                className={`member-icon-shell member-icon-shell--${tab.tone} grid h-8 w-8 shrink-0 place-items-center rounded-full`}
-              >
-                <MemberIcon className="h-4 w-4" name={tab.icon} />
-              </span>
               <span>{tab.label}</span>
             </button>
           );
@@ -133,7 +120,6 @@ export default function MemberPass({
         <BenefitPanel
           state={benefitState}
           rankSummary={rankSummary}
-          periodLabel={periodLabel}
           onRetry={onRetry}
         />
       </section>
@@ -160,55 +146,21 @@ export default function MemberPass({
 
 function BenefitPanel({
   onRetry,
-  periodLabel,
   rankSummary,
   state,
 }: {
   onRetry: () => void;
-  periodLabel: string;
   rankSummary: MemberRankSummary | null;
   state: BenefitState;
 }) {
-  if (state === "loading") {
-    return (
-      <div aria-busy="true" aria-label="特典情報を読み込み中" className="grid min-h-[440px] content-center gap-5">
-        <div className="cinema-skeleton h-40 w-full rounded-[16px]" />
-        <div className="grid grid-cols-4 gap-2">
-          <div className="cinema-skeleton h-24 rounded-[12px]" />
-          <div className="cinema-skeleton h-24 rounded-[12px]" />
-          <div className="cinema-skeleton h-24 rounded-[12px]" />
-          <div className="cinema-skeleton h-24 rounded-[12px]" />
-        </div>
-        <div className="cinema-skeleton h-2 w-full rounded-full" />
-        <div className="cinema-skeleton h-28 w-full rounded-[12px]" />
-      </div>
-    );
-  }
-
+  if (state === "loading") return <p role="status">特典情報を読み込んでいます…</p>;
   if (state === "error" || !rankSummary) {
-    return (
-      <div role="alert" className="flex min-h-[440px] flex-col items-start justify-center">
-        <span className="member-icon-shell member-icon-shell--booking grid h-12 w-12 place-items-center rounded-full">
-          <MemberIcon className="h-6 w-6" name="film" />
-        </span>
-        <h3 className="mt-5 text-xl font-black text-[var(--member-card-text)]">
-          特典情報を読み込めませんでした
-        </h3>
-        <p className="mt-3 text-sm leading-7 text-[var(--member-card-muted)]">
-          予約情報の取得に失敗しました。会員情報タブはそのまま確認できます。
-        </p>
-        <button
-          type="button"
-          onClick={onRetry}
-          className="mt-6 min-h-11 rounded-[10px] border border-[var(--member-card-text)] px-5 text-sm font-black transition-colors hover:bg-[var(--member-card-text)] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--focus-ring)]"
-        >
-          もう一度読み込む
-        </button>
-      </div>
-    );
+    return <div role="alert">
+      <p>特典情報を取得できませんでした。会員情報タブはそのまま確認できます。</p>
+      <button type="button" className="mt-3 underline" onClick={onRetry}>もう一度読み込む</button>
+    </div>;
   }
-
-  return <MemberRankPanel periodLabel={periodLabel} summary={rankSummary} />;
+  return <MemberRankPanel summary={rankSummary} />;
 }
 
 function ProfilePanel({
@@ -231,19 +183,12 @@ function ProfilePanel({
   return (
     <div className="grid min-h-[300px] content-center gap-6">
       <div className="flex items-center gap-4">
-        <span className="member-icon-shell member-icon-shell--member grid h-14 w-14 shrink-0 place-items-center rounded-full">
-          <MemberIcon className="h-7 w-7" name="user" />
-        </span>
         <div className="min-w-0">
           <p className="text-xs font-bold text-[var(--member-card-muted)]">HAL CINEMA 会員</p>
           <h3 className="mt-1 break-words text-3xl font-black leading-tight text-[var(--member-card-text)]">
             {memberName} 様
           </h3>
         </div>
-        <span className="member-status-chip ml-auto hidden min-h-9 shrink-0 items-center gap-2 rounded-full px-3 text-xs font-black sm:inline-flex">
-          <MemberIcon className="h-4 w-4" name="check" />
-          登録済み
-        </span>
       </div>
 
       <dl className="divide-y divide-[var(--member-card-border)] border-y border-[var(--member-card-border)]">
@@ -263,7 +208,7 @@ function ProfilePanel({
       <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap">
         <Link
           href="/mypage?view=settings"
-          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-[var(--member-card-text)] px-5 text-sm font-black text-white transition-colors hover:bg-[var(--neutral-gray)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--focus-ring)] sm:w-auto"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[4px] bg-[var(--member-card-text)] px-5 text-sm font-black text-white transition-colors hover:bg-[var(--neutral-gray)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--focus-ring)] sm:w-auto"
         >
           <MemberIcon className="h-4 w-4" name="edit" />
           登録情報を編集
@@ -271,7 +216,7 @@ function ProfilePanel({
         <button
           type="button"
           onClick={onLogout}
-          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-[var(--member-card-border)] px-5 text-sm font-black text-[var(--member-card-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--member-card-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--focus-ring)] sm:w-auto"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[4px] border border-[var(--member-card-border)] px-5 text-sm font-black text-[var(--member-card-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--member-card-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--focus-ring)] sm:w-auto"
         >
           <MemberIcon className="h-4 w-4" name="logout" />
           ログアウト

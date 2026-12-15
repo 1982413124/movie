@@ -441,20 +441,60 @@ class OperationsTest(unittest.TestCase):
             conn.execute("UPDATE reservation_email_outbox SET status='sent'")
         self.assertEqual(self.get("alerts")["ALERT-003"], 0)
 
+    def test_rolling_window_and_payment_filters(self):
+        now = datetime(2025, 2, 28, 14, tzinfo=JST)
+        with patch("membership.now_jst", return_value=now):
+            self.book(0)
+            self.book(1)
+            fixtures.hold_seats(self.customer, self.showing_id, [self.seats[3]["id"]])
+            with db_conn() as conn, conn.cursor() as cur:
+                def count(at=now):
+                    return refresh_membership(cur, self.user_id, at=at)["visits"]
+
+                cur.execute("UPDATE showings SET show_date='2025-02-28',end_time='14:00'")
+                self.assertEqual(count(now - timedelta(seconds=1)), 0)
+                self.assertEqual(count(), 1)
+                for status in ("pending", "expired", "cancelled"):
+                    # Expiry also releases seats. Roll back all effects before the next case.
+                    with conn.transaction(force_rollback=True):
+                        cur.execute("UPDATE orders SET order_status=%s", (status,))
+                        self.assertEqual(count(), 0)
+                with conn.transaction(force_rollback=True):
+                    cur.execute("UPDATE orders SET user_id=NULL")
+                    self.assertEqual(count(), 0)
+                cur.execute("UPDATE payments SET payment_status='refunded'")
+                self.assertEqual(count(), 0)
+                cur.execute("UPDATE payments SET payment_status='paid'")
+                cur.execute("UPDATE showings SET show_date='2024-02-28'")
+                self.assertEqual(count(), 1)
+                self.assertEqual(count(now + timedelta(microseconds=1)), 0)
+                cur.execute("UPDATE showings SET show_date='2023-02-28'")
+                self.assertEqual(count(datetime(2024, 2, 29, 14, tzinfo=JST)), 1)
+                self.assertEqual(count(datetime(2024, 2, 29, 14, 1, tzinfo=JST)), 0)
+                cur.execute("UPDATE showings SET show_date='2024-02-29',end_time='24:00'")
+                self.assertEqual(count(datetime(2024, 3, 1, tzinfo=JST)), 1)
+                cur.execute("UPDATE reservation_seats SET released_at=now()")
+                self.assertEqual(count(), 0)
+                self.assertIsNone(refresh_membership(cur, None))
+
     def test_monthly_grants_demotion_restoration_and_single_use(self):
-        # Pin the calendar away from a month boundary, independently of the test machine.
         now = datetime(2026, 7, 15, 18, tzinfo=JST)
         with patch("membership.now_jst", return_value=now):
-            orders = [self.book(i).json["reservation_id"] for i in range(6)]
+            orders = [self.book(i).json["reservation_id"] for i in range(14)]
             with db_conn() as conn:
-                conn.execute("UPDATE orders SET total_amount=5000,subtotal_amount=5000,created_at=%s", (now,))
-                conn.execute("UPDATE payments SET payment_amount=5000")
                 conn.execute("UPDATE showings SET show_date=%s", (now.date(),))
                 conn.execute(
                     """INSERT INTO reservation_seats(order_id,showing_id,seat_id,ticket_type_id,ticket_type_label)
                     VALUES (%s,%s,%s,'general','一般')""",
-                    (orders[0], self.showing_id, self.seats[8]["id"]),
+                    (orders[0], self.showing_id, self.seats[15]["id"]),
                 )
+                # First two orders share a showing. The third is a second show on the same day.
+                for i, order in enumerate(orders[2:]):
+                    key = f"visit-{i}"
+                    conn.execute("""INSERT INTO showings(id,movie_id,screen_id,show_date,start_time,end_time)
+                                    VALUES (%s,%s,'test-screen',%s,'09:00','11:00')""",
+                                 (key, self.movie["id"], now.date() - timedelta(days=i)))
+                    conn.execute("UPDATE reservation_seats SET showing_id=%s WHERE order_id=%s", (key, order))
             path = "members/" + str(self.user_id)
 
             def summary():
@@ -466,17 +506,18 @@ class OperationsTest(unittest.TestCase):
 
             with ThreadPoolExecutor(max_workers=2) as pool:
                 self.assertEqual(list(pool.map(refresh, range(2))), ["platinum", "platinum"])
-            self.assertEqual(summary()["rank"], "platinum")
-            self.assertEqual(summary()["amount"], 30000)
-            self.assertEqual(summary()["visits"], 6)
+            self.assertEqual(summary(), self.customer.get("/api/member/benefits").json)
+            self.assertEqual(summary()["monthly"], 14)
             self.assertEqual(len(summary()["available"]), 4)
             self.assertEqual(len(summary()["history"]), 4)
-            with db_conn() as conn:
-                conn.execute("UPDATE orders SET order_status='cancelled' WHERE id=ANY(%s)", (orders[2:],))
-            self.assertEqual(summary()["rank"], "silver")
-            self.assertEqual(len(summary()["available"]), 1)
-            with db_conn() as conn:
-                conn.execute("UPDATE orders SET order_status='paid' WHERE id=ANY(%s)", (orders[2:],))
+            for count, expected in [(0,"bronze"), (1,"bronze"), (2,"bronze"), (3,"silver"), (5,"silver"),
+                                    (6,"gold"), (11,"gold"), (12,"platinum"), (13,"platinum")]:
+                with db_conn() as conn:
+                    conn.execute("UPDATE orders SET order_status=CASE WHEN id=ANY(%s) THEN 'paid' ELSE 'cancelled' END",
+                                 (orders[:count+1] if count else [],))
+                m = summary()
+                self.assertEqual((m["visits"], m["rank"]), (count, expected))
+                self.assertEqual(len(m["available"]), 4 if count>=2 else 3)
             self.assertEqual(sum(h["event"] == "granted" for h in summary()["history"]), 4)
             reward = summary()["available"][0]["id"]
             url = f"/api/admin/{path}/benefits/{reward}/use"
@@ -494,9 +535,11 @@ class OperationsTest(unittest.TestCase):
             self.assertEqual(self.customer.get("/api/member/benefits").json["rank"], "platinum")
         with db_conn() as conn, conn.cursor() as cur:
             changed = refresh_membership(cur, self.user_id, at=now + timedelta(days=31))
+            self.assertEqual(changed["rank"], "platinum")
+            changed = refresh_membership(cur, self.user_id, at=now + timedelta(days=366))
             self.assertEqual(changed["rank"], "bronze")
             cur.execute("SELECT status,count(*) FROM membership_benefits GROUP BY status")
-            self.assertEqual(dict(cur.fetchall()), {"expired": 3, "used": 1})
+            self.assertEqual(dict(cur.fetchall()), {"expired": 6, "used": 1})
 
     def test_cancellation_revokes_monthly_qualification(self):
         with patch(
@@ -554,7 +597,7 @@ class OperationsTest(unittest.TestCase):
         with patch("tmdb.fetch", return_value={"results": [raw, {"id": 1}, {"id": True, "title": "x"}]}):
             self.assertEqual([m["title"] for m in self.get("tmdb/search?q=検索")["results"]], ["Original"])
         with patch("tmdb.fetch", return_value=raw), patch("tmdb.HTTPSConnection") as network:
-            self.assertEqual(tmdb.details(73), {"title": "Original"})
+            self.assertEqual(tmdb.details(73), {"title": "Original","original_title":"Original"})
             key = self.write("tmdb/73/import", {}, 201)["id"]
             self.assertEqual(tmdb.sync_one(key), "error")
             network.assert_not_called()
@@ -575,7 +618,7 @@ class OperationsTest(unittest.TestCase):
         film = source(poster_path="/poster.jpg", backdrop_path="/backdrop.jpg")
         with (tempfile.TemporaryDirectory() as folder,
               patch.dict(app.config, UPLOAD_DIRECTORY=folder, MOVIE_IMAGE_STORAGE="local"),
-              patch.dict(os.environ, UPLOAD_DIRECTORY=folder, MOVIE_IMAGE_STORAGE="local"),
+              patch.dict(os.environ, UPLOAD_DIRECTORY=folder, MOVIE_IMAGE_STORAGE="local",HTTPS_PROXY=""),
               patch("tmdb.fetch", return_value=film),
               patch("tmdb.HTTPSConnection") as network):
             client = network.return_value
@@ -668,7 +711,8 @@ class OperationsTest(unittest.TestCase):
             response.status = 429
             client.request.reset_mock()
             tmdb.sync_due()
-            client.request.assert_called_once()
+            self.assertEqual(client.request.call_count,3)
+            self.assertEqual(len({call.args[1] for call in client.request.call_args_list}),1)
         with patch.dict(os.environ, TMDB_READ_TOKEN=""), patch("tmdb.HTTPSConnection") as net:
             self.assertEqual(tmdb.sync_one(key), "paused")
             self.assertIn("設定", self.get("movies/" + key)["movie"]["sync_error"])
@@ -703,7 +747,7 @@ class OperationsTest(unittest.TestCase):
                 self.assertNotIn("local-test-token", failure.get_data(as_text=True))
             client.request.side_effect = TimeoutError()
             self.assertEqual(self.client.get("/api/admin/tmdb/52").status_code, 503)
-            self.assertEqual(client.close.call_count, 5)
+            self.assertEqual(client.close.call_count, 9)
 
     def test_admin_only_and_csrf(self):
         guest = app.test_client()
