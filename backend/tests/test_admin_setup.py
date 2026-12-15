@@ -12,6 +12,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from app import app
 from database.db import db_conn
+from local_dev import DEV_ACCOUNTS, prepare_dev_accounts
 
 
 @unittest.skipUnless(os.getenv("ADMIN_TEST_DATABASE_URL"), "Set ADMIN_TEST_DATABASE_URL for PostgreSQL integration tests")
@@ -56,6 +57,29 @@ class AdminSetupTest(unittest.TestCase):
     def login(self, client, email, password):
         return client.post("/api/admin/login", json={"email": email, "password": password},
                            headers={"Origin": "http://localhost:3000"})
+
+    def test_local_accounts_allow_login_and_preserve_existing_users(self):
+        self.command("migrate")
+        before = self.user_row()
+        with db_conn() as db:
+            prepare_dev_accounts(db)
+            rows = db.execute("SELECT id, password, role FROM users ORDER BY id").fetchall()
+            prepare_dev_accounts(db)
+            self.assertEqual(db.execute("SELECT id, password, role FROM users ORDER BY id").fetchall(), rows)
+        self.assertEqual(self.user_row(), before)
+        for email, _, role, password in DEV_ACCOUNTS:
+            client = app.test_client()
+            self.assertEqual(self.login(client, email, password).status_code, 200 if role == "ADMIN" else 403)
+            if role == "USER":
+                response = client.post("/api/login", json={"email": email, "password": password},
+                                       headers={"Origin": "http://localhost:3000"})
+                self.assertEqual(response.status_code, 200)
+        admin_email = DEV_ACCOUNTS[0][0]
+        with db_conn() as db:
+            db.execute("UPDATE users SET role = 'USER', password = %s WHERE email = %s", (before[3], admin_email))
+            prepare_dev_accounts(db)
+            self.assertEqual(db.execute("SELECT role, password FROM users WHERE email = %s",
+                                        (admin_email,)).fetchone(), ("USER", before[3]))
 
     def test_migration_repairs_legacy_users_and_preserves_rows_on_repeat(self):
         before = self.user_row()

@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import type { MovieCardData } from "../data/movieCatalog";
 import { useMovieCatalog } from "@/lib/use-movie-catalog";
 
-type ReleaseFilter = "all" | MovieCardData["releaseStatus"];
+type ReleaseFilter = "all" | "video" | "localFuture" | "jp" | MovieCardData["releaseStatus"];
 type TimeFilter = "all" | Exclude<MovieCardData["timeBand"], null>;
 
 export default function MovieDiscovery({
@@ -33,15 +33,19 @@ export default function MovieDiscovery({
       const matchesQuery =
         !normalizedQuery ||
         `${movie.title} ${movie.genre}`.toLocaleLowerCase("ja-JP").includes(normalizedQuery);
-      const matchesRelease = releaseStatus === "all" || movie.releaseStatus === releaseStatus;
+      const matchesRelease = releaseStatus === "all" || (releaseStatus === "jp" ? Boolean(movie.jpPosition)
+        : releaseStatus === "video" ? movie.previewKeys.length > 0
+        : releaseStatus === "upcoming" ? movie.jpUpcoming
+        : releaseStatus === "localFuture" ? movie.releaseStatus === "upcoming" : movie.releaseStatus === releaseStatus);
       const matchesGenre = genre === "all" || movie.genre === genre;
-      const matchesFormat = format === "all" || movie.format === format;
+      const matchesFormat = format === "all" || movie.formats.includes(format);
       const matchesTime = timeBand === "all" || movie.timeBands.includes(timeBand);
       const matchesToday = !todayOnly || movie.isToday;
       const matchesFood = !foodOnly || movie.foodPreorder;
 
       return matchesQuery && matchesRelease && matchesGenre && matchesFormat && matchesTime && matchesToday && matchesFood;
-    });
+    }).sort((a, b) => releaseStatus === "upcoming" ? (a.releaseDate ?? "").localeCompare(b.releaseDate ?? "") : Number(Boolean(b.bookingHref)) - Number(Boolean(a.bookingHref))
+      || (a.jpPosition ?? Infinity) - (b.jpPosition ?? Infinity));
   }, [foodOnly, format, genre, movies, query, releaseStatus, timeBand, todayOnly]);
 
   function resetFilters() {
@@ -56,7 +60,11 @@ export default function MovieDiscovery({
 
   return (
     <>
-      <section aria-label="作品の検索条件" className="cinema-card p-5 sm:p-7">
+      <div className="film-tabs" role="group" aria-label="作品の分類">
+        {([["all","すべて"],["showing","当館で上映中"],["localFuture","当館の上映予定"],["jp","日本公開中"],["upcoming","日本公開予定"],["video","予告編"]] as const).map(([key,label]) =>
+          <button key={key} aria-pressed={releaseStatus === key} onClick={() => setReleaseStatus(key)}>{label}</button>)}
+      </div>
+      <section aria-label="作品の検索条件" className="film-filters cinema-card p-5 sm:p-7">
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_repeat(2,minmax(160px,0.5fr))]">
           <label className="block">
             <span className="text-sm font-bold">作品名・キーワード</span>
@@ -71,8 +79,11 @@ export default function MovieDiscovery({
 
           <FilterSelect label="上映状況" value={releaseStatus} onChange={(value) => setReleaseStatus(value as ReleaseFilter)}>
             <option value="all">すべて</option>
-            <option value="showing">上映中</option>
-            <option value="upcoming">公開予定</option>
+            <option value="showing">当館で上映中</option>
+            <option value="jp">日本公開中</option>
+            <option value="upcoming">日本公開予定</option>
+            <option value="localFuture">当館の上映予定</option>
+            <option value="video">予告編あり</option>
             <option value="unscheduled">上映期間未設定</option>
             <option value="ended">上映終了</option>
           </FilterSelect>

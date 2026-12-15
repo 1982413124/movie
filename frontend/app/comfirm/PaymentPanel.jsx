@@ -86,7 +86,7 @@ function PaymentMethodButton({ isSelected, method, onSelect }) {
           isSelected ? "text-[var(--selection-text)]" : "text-[var(--text-primary)]"
         }`}
       >
-        {method.label}
+        {isSelected && <span aria-hidden="true">✓ </span>}{method.label}
       </span>
       <span
         className={`mt-2 block text-xs leading-5 ${

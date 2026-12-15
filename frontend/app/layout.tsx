@@ -4,6 +4,7 @@ import { ThemeProvider } from "./components/theme/ThemeProvider";
 import SiteFooter from "./components/SiteFooter";
 import ToastViewport from "./components/ToastViewport";
 import "./globals.css";
+import "./tasks.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",

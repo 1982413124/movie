@@ -130,6 +130,23 @@ class MemberCancellationTest(unittest.TestCase):
             if expected == 409:
                 self.assertEqual(self.records(order), before)
 
+    def test_failed_cancellation_preserves_monthly_benefit_and_history(self):
+        showing_day = self.today + timedelta(days=1)
+        month = date(showing_day.year, showing_day.month, 1)
+        with patch("membership.now_jst", return_value=datetime.combine(showing_day, time.min, JST)):
+            orders = [self.book(seat) for seat in range(3)]
+            before = self.records(orders[0])
+            with patch("app.enqueue_reservation_mail", side_effect=RuntimeError("test outbox failure")):
+                self.assertEqual(self.cancel(orders[0]).status_code, 503)
+            self.assertEqual(self.records(orders[0]), before)
+            # Inspect the stored state before any read endpoint can recompute it.
+            with db_conn() as conn:
+                events = conn.execute("""SELECT b.benefit_month, b.kind, b.status, h.event
+                    FROM membership_benefits b JOIN benefit_history h ON h.benefit_id=b.id
+                    WHERE b.user_id=(SELECT user_id FROM orders WHERE id=%s) ORDER BY h.id""",
+                                      (orders[0],)).fetchall()
+            self.assertEqual(events, [(month, "monthly", "available", "granted")])
+
     def test_cancel_retries_are_idempotent_even_after_deadline(self):
         order = self.book()
         self.assertEqual(self.cancel(order).status_code, 200)

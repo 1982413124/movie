@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import { STATUS_LABELS } from "@/lib/movie-domain.mjs";
 import type { MovieStatus } from "@/lib/cinema-types";
 import Icon from "./Icon";
-import { useToastError } from "@/lib/use-toast-error";
 
 export function StatusBadge({ status }: { status: MovieStatus }) {
   return <span className={`status-badge status-${status.toLowerCase()}`}><span />{STATUS_LABELS[status]}</span>;
@@ -25,7 +24,6 @@ export function LoadingRows() {
 }
 
 export function ErrorState({ message, retry }: { message: string; retry: () => void }) {
-  useToastError(message);
   return <div className="admin-empty" role="alert"><span className="empty-icon"><Icon name="alert" size={28} /></span><h2>情報を取得できませんでした</h2><p>{message}</p><button className="admin-button secondary" onClick={retry}>再試行</button></div>;
 }
 

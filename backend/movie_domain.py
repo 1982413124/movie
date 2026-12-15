@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
-MOVIE_DETAIL_LIMITS = {"director": 255, "cast_members": 4000, "distributor": 255, "official_site_url": 2000}
+MOVIE_DETAIL_LIMITS = {"director": 255, "cast_members": 4000, "distributor": 255, "official_site_url": 2000, "backdrop_image": 500}
 MOVIE_FIELDS = (
     "title", "genre", "duration_minutes", "age_rating", "synopsis",
     "poster_image", "release_date", "screening_start", "screening_end", "trailer_url",
@@ -64,7 +64,7 @@ def valid_official_site_url(value):
         return False
 
 
-def validate_movie(payload):
+def validate_movie(payload, *, editing=False):
     if not isinstance(payload, dict):
         return {}, {"form": "入力内容を確認してください。"}
     clean, problems = {}, {}
@@ -80,8 +80,11 @@ def validate_movie(payload):
         if not clean[field]:
             problems[field] = f"{label}を入力してください。"
     poster = clean["poster_image"]
-    if poster and (".." in poster or not re.fullmatch(r"/(?:api/cinema/media/[a-f0-9]{32}\.webp|images/[A-Za-z0-9_./-]+\.(?:jpg|jpeg|png|webp))", poster)):
+    if poster and (".." in poster or not re.fullmatch(r"https://image\.tmdb\.org/t/p/w500/[A-Za-z0-9_-]+\.jpg|/(?:api/cinema/media/[a-f0-9]{32}\.webp|images/[A-Za-z0-9_./-]+\.(?:jpg|jpeg|png|webp))", poster)):
         problems["poster_image"] = "画像をアップロードしてください。"
+    backdrop = clean["backdrop_image"]
+    if backdrop and (".." in backdrop or not re.fullmatch(r"https://image\.tmdb\.org/t/p/w1280/[A-Za-z0-9_-]+\.jpg|/(?:api/cinema/media/[a-f0-9]{32}\.webp|images/[A-Za-z0-9_./-]+\.(?:jpg|jpeg|png|webp))", backdrop)):
+        problems["backdrop_image"] = "背景画像をアップロードしてください。"
     raw_duration = payload.get("duration_minutes")
     if isinstance(raw_duration, bool) or not isinstance(raw_duration, int) or not 1 <= raw_duration <= 600:
         problems["duration_minutes"] = "上映時間は1〜600分の整数で入力してください。"
@@ -89,6 +92,12 @@ def validate_movie(payload):
     for field in ("release_date", "screening_start", "screening_end"):
         try:
             value = payload.get(field)
+            if field == "release_date" and field in payload and value in (None, ""):
+                clean[field] = None
+                continue
+            if field.startswith("screening_") and not payload.get("screening_start") and not payload.get("screening_end") and editing:
+                clean[field] = None
+                continue
             if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
                 raise ValueError()
             clean[field] = date.fromisoformat(value)
@@ -97,7 +106,7 @@ def validate_movie(payload):
         except (TypeError, ValueError):
             problems[field] = "1900〜2200年の有効な日付を入力してください。"
     if not problems.get("screening_start") and not problems.get("screening_end"):
-        if clean["screening_end"] < clean["screening_start"]:
+        if clean["screening_end"] and clean["screening_end"] < clean["screening_start"]:
             problems["screening_end"] = "終了日は開始日以降にしてください。"
     if clean["trailer_url"]:
         video_id = youtube_id(clean["trailer_url"])

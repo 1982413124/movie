@@ -165,8 +165,8 @@ class FakeCursor:
             self.row = None
             return
 
-        if normalized.startswith("select id, label, current_price") and "from ticket_types" in normalized:
-            ticket_type_ids = params[0]
+        if normalized.startswith("select t.id, t.label, coalesce(p.price, t.current_price)") and "from ticket_types" in normalized:
+            _, ticket_type_ids = params
             self.rows = [
                 (ticket_type_id, ticket_type["label"], ticket_type["current_price"])
                 for ticket_type_id in ticket_type_ids
@@ -555,6 +555,8 @@ class FakeCursor:
 class ReservationApiTest(unittest.TestCase):
     def setUp(self):
         app_module.app.config.update(TESTING=True)
+        # Monthly benefits and the purchase/cancellation hooks use PostgreSQL in test_admin_operations.
+        self.enterContext(patch.object(app_module, "refresh_membership"))
         # Outbox SQL/Resend delivery is covered against real PostgreSQL in test_booking_benefits.
         self.enterContext(patch.object(app_module, "enqueue_reservation_mail", return_value="queued"))
         # Ownership, expiry and concurrent consumption use real PostgreSQL in test_seat_holds.

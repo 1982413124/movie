@@ -20,9 +20,23 @@ test("home movie cards preserve database poster images and descriptive alt text"
   assert.equal(uploaded.imageAlt, "新しい作品のポスター");
 });
 
-test("home leads with the combined movie and food reservation", () => {
+test("JP release and trailer metadata never create a theater screening", () => {
+  const movie = { id: "jp", title: "日本公開", duration_minutes: 120, status: "UNSCHEDULED",
+    jp_position: 1, preview_keys: ["a1234567890", "b1234567890"] };
+  const card = toMovieCard(movie);
+  assert.deepEqual(card.previewKeys, movie.preview_keys);
+  assert.equal(card.jpPosition, 1);
+  assert.equal(card.releaseStatus, "unscheduled");
+  assert.equal(card.isToday, false);
+  assert.equal(card.bookingHref, undefined);
+  assert.equal(card.foodPreorder, false);
+  assert.deepEqual(toMovieCard({ ...movie, preview_keys: undefined }).previewKeys, []);
+});
+
+test("film selection leads the home screen, keeping food and reservation guidance accessible", () => {
   const source = readFileSync(resolve(appDir, "page.tsx"), "utf8");
 
+  assert.ok(source.indexOf("<FilmStage>") >= 0 && source.indexOf("<FilmStage>") < source.indexOf("映画とフードを、"));
   assert.match(source, /映画とフードを、/);
   assert.match(source, /まとめて予約。/);
   assert.match(source, /映画を選ぶ/);

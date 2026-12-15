@@ -5,9 +5,9 @@ ADMIN_TEST_DATABASE_URL must point to a database whose name ends in _test.
 import io
 import os
 import secrets
+import tempfile
 import unittest
 from datetime import date, timedelta
-from pathlib import Path
 from unittest.mock import patch
 
 import psycopg
@@ -85,7 +85,8 @@ class AdminApiTest(unittest.TestCase):
                 raise RuntimeError("Refusing to use a non-test database")
         cls.env = patch.dict(os.environ, {"DATABASE_URL": cls.url})
         cls.env.start()
-        app.config.update(TESTING=True, ADMIN_COOKIE_SECURE=False, UPLOAD_DIRECTORY="/tmp/hal-admin-test-uploads")
+        directory = cls.enterClassContext(tempfile.TemporaryDirectory())
+        cls.enterClassContext(patch.dict(app.config, TESTING=True, ADMIN_COOKIE_SECURE=False, UPLOAD_DIRECTORY=directory))
         cls.password = secrets.token_urlsafe(20)
 
     @classmethod

@@ -1,3 +1,4 @@
+# Legacy Docker volume export only. For Windows development use npm run backup.
 param(
     [string]$ProjectDirectory = (Split-Path -Parent $PSScriptRoot),
     [string]$OutputDirectory

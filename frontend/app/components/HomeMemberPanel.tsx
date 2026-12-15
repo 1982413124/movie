@@ -123,7 +123,7 @@ export default function HomeMemberPanel() {
   return (
     <section
       aria-labelledby="member-home-title"
-      className="border-b border-[var(--border-subtle)] bg-[var(--page-bg)] px-5 py-8 sm:px-8 lg:px-12"
+      className="border-b border-[var(--border-subtle)] pb-5"
     >
       <h2 id="member-home-title" className="sr-only">
         会員ホーム

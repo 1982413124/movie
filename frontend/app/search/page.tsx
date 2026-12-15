@@ -18,7 +18,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
             作品名、上映状況、ジャンル、上映時間帯から絞り込めます。
           </p>
         </header>
-        <MovieDiscovery initialQuery={query} />
+        <MovieDiscovery key={query} initialQuery={query} />
       </main>
     </div>
   );

@@ -7,24 +7,15 @@ import { toMovieCard } from "./public-movie-catalog.mjs";
 import type { Movie, Showing } from "./cinema-types";
 import type { MovieCardData } from "@/app/data/movieCatalog";
 
-let pending: Promise<MovieCardData[]> | null = null;
+type CatalogMovie = Movie & { showtimes: Pick<Showing, "movie_id" | "show_date" | "start_time">[] };
+
+let pending: Promise<{ movies: MovieCardData[]; updating: boolean }> | null = null;
 
 function loadCatalog() {
   if (!pending) {
-    pending = cinemaApi<Movie[]>("movies").then(async movies => {
-      const cards: MovieCardData[] = [];
-      // Only films with registered showings need the schedule lookup.
-      let cursor = 0;
-      await Promise.all(Array.from({ length: Math.min(4, movies.length) }, async () => {
-        while (cursor < movies.length) {
-          const index = cursor++;
-          const movie = movies[index];
-          const detail = movie.showing_count ? await cinemaApi<{ showings: Showing[] }>(`movies/${encodeURIComponent(movie.id)}`) : null;
-          cards[index] = toMovieCard(movie, detail?.showings ?? []);
-        }
-      }));
-      return cards;
-    }).finally(() => { pending = null; });
+    pending = cinemaApi<{ movies: CatalogMovie[]; updating: boolean }>("movies?include=showtimes&progress=1")
+      .then(({ movies, updating }) => ({ updating, movies: movies.map(movie => toMovieCard(movie, movie.showtimes)) }))
+      .finally(() => { pending = null; });
   }
   return pending;
 }
@@ -37,18 +28,30 @@ export function useMovieCatalog() {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
+    let timer = 0;
     const refresh = () => {
+      window.clearTimeout(timer);
       if (document.visibilityState !== "visible") return;
       void loadCatalog().then(result => {
-        if (active) { setMovies(result); setError(""); }
+        if (!active) return;
+        setMovies(result.movies);
+        setError("");
+        setLoading(result.updating && !result.movies.length);
+        window.clearTimeout(timer);
+        if (result.updating) timer = window.setTimeout(refresh, result.movies.length ? 15000 : 4000);
       }).catch((cause: Error) => {
-        if (active) setError(cause.message);
-      }).finally(() => { if (active) setLoading(false); });
+        if (active) { setError(cause.message); setLoading(false); }
+      });
     };
     refresh();
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
-    return () => { active = false; window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, [attempt]);
   return { movies, loading, error, reload: () => setAttempt(value => value + 1) };
 }

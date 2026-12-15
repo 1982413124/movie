@@ -29,6 +29,8 @@ def daily_showings_from(payload):
 
 
 def scheduling_period(movie, now):
+    if not movie.get("duration_minutes") or movie["duration_minutes"] < 1:
+        raise ScheduleInputError("先に上映時間を設定してください。", "duration_minutes")
     if not movie.get("screening_start") or not movie.get("screening_end"):
         raise ScheduleInputError("先に作品の上映開始日と終了日を設定してください。")
     first = max(movie["screening_start"], now.date())
@@ -124,7 +126,7 @@ def allocate_showings(cur, movie, daily_showings=DEFAULT_DAILY_SHOWINGS):
     first, last = scheduling_period(movie, now)
     # Manual insertion locks a room too. Stable order prevents automatic runs
     # for different films from taking the rooms in conflicting orders.
-    cur.execute("SELECT id, seat_count FROM screens ORDER BY id FOR UPDATE")
+    cur.execute("SELECT id, seat_count FROM screens WHERE is_active ORDER BY id FOR UPDATE")
     screens = cur.fetchall()
     cur.execute("""SELECT movie_id, screen_id, show_date, start_time, end_time FROM showings
         WHERE show_date >= %s AND show_date <= %s ORDER BY show_date, start_time""", (first, last))

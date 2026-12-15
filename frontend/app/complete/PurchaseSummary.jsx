@@ -1,4 +1,4 @@
-import Image from "next/image";
+import TicketPoster from "../components/TicketPoster";
 import { getFoodPickupWindow } from "@/lib/reservationExperience.mjs";
 import { formatPrice } from "../seats/formatters";
 
@@ -8,8 +8,8 @@ export default function PurchaseSummary({ details }) {
 
   return (
     <section className="rounded-lg overflow-hidden border border-[var(--border-subtle)] bg-[var(--surface-bg)] shadow-sm">
-      <div className="grid gap-5 border-b border-[var(--border-subtle)] p-6 md:grid-cols-[150px_minmax(0,1fr)]">
-        <Poster title={details.posterLabel} />
+      <div className="ticket-stub grid gap-5 border-b border-[var(--border-subtle)] p-6 md:grid-cols-[150px_minmax(0,1fr)]">
+        <TicketPoster src={details.moviePoster} title={details.posterLabel} />
         <div className="flex flex-col justify-between gap-6">
           <div>
             <p className="text-[10px] font-black uppercase tracking-wide text-[var(--text-muted)]">
@@ -72,21 +72,6 @@ function FoodDetailRow({ items }) {
           </div>
         ))}
       </dd>
-    </div>
-  );
-}
-
-function Poster({ title }) {
-  return (
-    <div className="relative aspect-[3/4] overflow-hidden border border-[var(--border-subtle)] bg-[var(--surface-muted)]">
-      <Image
-        src="/images/man.jpg"
-          loading="eager"
-        alt={`${title}のポスター`}
-        fill
-        sizes="150px"
-        className="object-cover"
-      />
     </div>
   );
 }

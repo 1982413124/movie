@@ -135,7 +135,7 @@ export default function LoginPage() {
     <div className="min-h-screen bg-[var(--page-bg)] text-[var(--text-primary)]">
       <CampaignHeader />
 
-      <main className="cinema-container flex justify-center py-10">
+      <main className="member-entry cinema-container flex justify-center py-10">
         <div className="w-full max-w-[460px]">
           <h1 className="mb-6 text-center text-[32px] font-bold">ログイン</h1>
 

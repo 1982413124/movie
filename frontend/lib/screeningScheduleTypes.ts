@@ -2,11 +2,13 @@ export type ScreeningStatus = "available" | "few" | "sold-out" | "not-on-sale" |
 export type Screening = {
   id: string; movieId: string; label: string; startTime: string; endTime: string; endDayOffset: number;
   dateId: string; dateLabel: string; screenId: string; screenName: string; theaterName: string;
-  capacity: number; price?: number; remainingSeats: number; status: ScreeningStatus;
+  prices?: Record<string, number>;
+  salesStopped?: boolean; capacity: number; price?: number; remainingSeats: number; status: ScreeningStatus;
   bookable: boolean; availabilityLabel: string; availabilitySymbol: string; salesStartAt?: string;
 };
 export type CalendarDay = { dateId: string; screeningCount: number; selectable: boolean };
 export type ScheduleResponse = {
+  ticketTypes?: { id: string; label: string; price: number }[];
   movie?: import("./cinema-types").Movie;
   today: string; selectedDate: string; bookingWindow: { from: string; to: string };
   dates: CalendarDay[]; screenings: Screening[];

@@ -52,7 +52,11 @@ def coupon_input(payload):
         dates.append(stamp)
     if dates[0] and dates[1] <= dates[0]:
         raise BenefitError('有効期限は利用開始日時より後にしてください。')
-    return (code, name.strip(), kind, value, *dates, payload['is_active'])
+    members_only = payload.get('members_only', False)
+    if type(members_only) is not bool:
+        raise BenefitError('会員限定の設定を確認してください。')
+    return (code, name.strip(), kind, value, *dates, payload['is_active'],
+            integer(payload.get('minimum_amount', 0), '最低利用額'), members_only)
 
 
 @benefits.get('/admin/coupons')
@@ -70,8 +74,8 @@ def create_coupon():
     try:
         values = coupon_input(request.get_json(silent=True))
         with db_conn() as conn, conn.cursor(row_factory=dict_row) as cur:
-            cur.execute('''INSERT INTO coupons (code, name, discount_type, discount_value, starts_at, expires_at, is_active)
-                VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING *''', values)
+            cur.execute('''INSERT INTO coupons (code, name, discount_type, discount_value, starts_at, expires_at, is_active, minimum_amount, members_only)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *''', values)
             row = serialize_coupon(cur.fetchone())
         return jsonify({'coupon': row, 'message': 'クーポンを作成しました。'}), 201
     except BenefitError as exc:
@@ -94,7 +98,9 @@ def update_coupon(coupon_id):
             if payload.get('updated_at') != current['updated_at'].isoformat():
                 return jsonify({'message': '別の操作で更新されています。一覧を更新してから編集してください。'}), 409
             cur.execute('''UPDATE coupons SET code=%s, name=%s, discount_type=%s, discount_value=%s,
-                starts_at=%s, expires_at=%s, is_active=%s, updated_at=clock_timestamp() WHERE id=%s RETURNING *''', (*values, coupon_id))
+                starts_at=%s, expires_at=%s, is_active=%s, minimum_amount=%s, members_only=%s, updated_at=clock_timestamp() WHERE id=%s RETURNING *''', (*values[:7],
+                values[7] if 'minimum_amount' in payload else current['minimum_amount'],
+                values[8] if 'members_only' in payload else current['members_only'], coupon_id))
             row = serialize_coupon(cur.fetchone())
         return jsonify({'coupon': row, 'message': 'クーポンを更新しました。'})
     except BenefitError as exc:

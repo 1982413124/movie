@@ -82,12 +82,7 @@ export default function MemberPass({
   return (
     <article className="member-pass-card min-w-0 overflow-hidden p-5 sm:p-7">
       <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--member-card-accent)]">
-            HAL CINEMA MEMBER
-          </p>
-          <h2 className="mt-2 text-xl font-black text-[var(--member-card-text)]">会員エリア</h2>
-        </div>
+        <h2 className="text-xl font-bold text-[var(--member-card-text)]">会員エリア</h2>
       </header>
 
       <div

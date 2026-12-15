@@ -17,7 +17,7 @@ export default function CompleteClient() {
   }
 
   return (
-    <main className="cinema-container grid gap-6 py-8 text-[var(--text-primary)] md:grid-cols-[minmax(0,0.85fr)_minmax(420px,1.15fr)]">
+    <main className="receipt cinema-container grid gap-6 py-8 text-[var(--text-primary)] md:grid-cols-[minmax(0,0.85fr)_minmax(420px,1.15fr)]">
       <div className="space-y-6">
         <CompletionHeader details={details} />
         <CompletionActions />

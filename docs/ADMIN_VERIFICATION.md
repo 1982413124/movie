@@ -31,7 +31,7 @@
 
 ## 保守・起動
 
-[起動と初回管理者設定](ADMIN_SETUP.md)、[設計方針](ADMIN_DESIGN.md)を参照してください。通常起動は http://localhost:3001/admin/login です。管理者アカウントは admin@halcinema.example / HAL CINEMA管理者 を準備済みです。
+[起動と初回管理者設定](ADMIN_SETUP.md)、[設計方針](ADMIN_DESIGN.md)を参照してください。通常起動は http://127.0.0.1:3000/admin/login です。新規の空DBでは管理者アカウントの設定が必要です。
 
 検証用のビルド出力が通常の型・CSS生成に干渉したため、キャッシュを再生成し、[Tailwind公式のソース範囲指定](https://tailwindcss.com/docs/detecting-classes-in-source-files#setting-your-base-path)でappとlibだけを走査するようにしました。Dockerの生成キャッシュも専用ボリュームへ分離し、WindowsとDockerの同時書き込みを防ぎました。検証用のNext.js設定は残していません。
 

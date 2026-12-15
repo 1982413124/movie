@@ -56,3 +56,16 @@ test("50 films can be searched, filtered and sorted without mutating source", ()
   assert.equal(movies[0].id, "0");
   assert.equal(filterMovies(movies, "存在しない", "ALL").length, 0);
 });
+
+test("movie credits match the four database limits and require a public HTTP(S) link", () => {
+  for (const [key, length] of Object.entries({ director: 255, cast_members: 4000, distributor: 255, official_site_url: 2000 })) {
+    const prefix = key === "official_site_url" ? "https://example.org/" : "";
+    const value = prefix.padEnd(length, "a");
+    assert.equal(validateMovie({ [key]: value })[key], undefined);
+    assert.ok(validateMovie({ [key]: value + "a" })[key]);
+  }
+  for (const url of ["javascript:alert(1)", "https://@example.org", "http:///bad", "https://user:x@example.org/"]) {
+    assert.ok(validateMovie({ official_site_url: url }).official_site_url);
+  }
+  assert.equal(validateMovie({ official_site_url: "" }).official_site_url, undefined);
+});

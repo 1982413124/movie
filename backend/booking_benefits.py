@@ -47,7 +47,7 @@ def price_purchase(cur, subtotal, user_id, payload, *, lock=False):
     discount, selected_id = 0, None
     if code:
         cur.execute('''SELECT id, discount_type, discount_value, is_active,
-            (starts_at IS NULL OR starts_at <= clock_timestamp()), expires_at > clock_timestamp()
+            (starts_at IS NULL OR starts_at <= clock_timestamp()), expires_at > clock_timestamp(), minimum_amount, members_only
             FROM coupons WHERE code = %s''' + (' FOR SHARE' if lock else ''), (code,))
         coupon = cur.fetchone()
         if not coupon:
@@ -58,6 +58,10 @@ def price_purchase(cur, subtotal, user_id, payload, *, lock=False):
             raise BenefitError('このクーポンはまだ利用できません。', 'early_coupon')
         if not coupon[5]:
             raise BenefitError('このクーポンは有効期限を過ぎています。', 'expired_coupon')
+        if subtotal < coupon[6]:
+            raise BenefitError(f'このクーポンは{coupon[6]:,}円以上で利用できます。', 'coupon_minimum')
+        if coupon[7] and user_id is None:
+            raise BenefitError('会員限定のクーポンです。ログインしてください。', 'coupon_member')
         selected_id = coupon[0]
         discount = min(subtotal, coupon[2] if coupon[1] == 'FIXED' else subtotal * coupon[2] // 100)
     balance = point_balance(cur, user_id, lock=lock)

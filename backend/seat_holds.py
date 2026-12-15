@@ -21,7 +21,8 @@ def owner_hash():
 
 def lock_showing(cur, showing_id):
     cur.execute("""SELECT screen_id, (show_date + start_time) AT TIME ZONE 'Asia/Tokyo'
-        FROM showings WHERE id = %s FOR UPDATE""", (showing_id,))
+        FROM showings WHERE id = %s AND publication_status='on_sale'
+        AND EXISTS (SELECT FROM screens WHERE id=showings.screen_id AND is_active) AND EXISTS (SELECT FROM movies WHERE id=showings.movie_id AND is_published) FOR UPDATE""", (showing_id,))
     row = cur.fetchone()
     if not row:
         raise BenefitError("上映回が見つかりません。", "showing_not_found", 404)

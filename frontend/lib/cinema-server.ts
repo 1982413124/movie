@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import type { AdminSession } from "./cinema-types";
 
 export function backendUrl() {
-  return process.env.API_INTERNAL_URL ?? process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5000";
+  return process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5000";
 }
 
 export async function requireAdmin(): Promise<AdminSession> {

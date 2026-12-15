@@ -8,7 +8,7 @@ async function forward(request: Request, context: Context) {
   if (!path.length || path.some(part => !/^[A-Za-z0-9_.-]+$/.test(part) || part === "..")) {
     return Response.json({ message: "ページが見つかりません。" }, { status: 404 });
   }
-  if (!["admin", "movies", "media", "screenings", "login", "register", "member", "reservations"].includes(path[0])) {
+  if (!["admin", "catalog-images", "movies", "media", "screenings", "login", "register", "member", "reservations"].includes(path[0])) {
     return Response.json({ message: "ページが見つかりません。" }, { status: 404 });
   }
   const isWrite = !["GET", "HEAD"].includes(request.method);

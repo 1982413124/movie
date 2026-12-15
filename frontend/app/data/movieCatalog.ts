@@ -1,6 +1,10 @@
 export type MovieCardData = {
   id: string;
   bookingHref?: string;
+  releaseDate: string | null;
+  jpUpcoming: boolean;
+  jpPosition: number | null;
+  previewKeys: string[];
   detailHref: string;
   title: string;
   genre: string;
@@ -8,10 +12,15 @@ export type MovieCardData = {
   rating: string;
   schedule: string;
   screen: string;
+  backdrop: string;
+  synopsis: string;
+  nextDate: string | undefined;
+  nextTimes: string[];
   imageSrc: string;
   imageAlt: string;
   accent: string;
   ageRating: string;
+  formats: string[];
   format: "字幕" | "吹替" | null;
   releaseStatus: "showing" | "upcoming" | "ended" | "unscheduled";
   timeBand: "morning" | "afternoon" | "evening" | "late" | null;

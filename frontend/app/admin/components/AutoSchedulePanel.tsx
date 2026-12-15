@@ -4,8 +4,6 @@ import { useRef, useState } from "react";
 import { cinemaApi, CinemaError } from "@/lib/cinema-api";
 import type { Movie } from "@/lib/cinema-types";
 import { useNotice } from "./AdminShell";
-import { toast } from "@/lib/toast-store.mjs";
-import { useToastError } from "@/lib/use-toast-error";
 import AutoScheduleSettings from "./AutoScheduleSettings";
 
 type Result = { message: string; auto_schedule: { created_count: number; unfilled_count: number; unfilled_dates: string[] } };
@@ -16,7 +14,6 @@ export default function AutoSchedulePanel({ movies, csrf, onComplete }: { movies
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
-  useToastError(error);
   const lock = useRef(false);
   const notify = useNotice();
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -25,10 +22,7 @@ export default function AutoSchedulePanel({ movies, csrf, onComplete }: { movies
     lock.current = true; setBusy(true); setResult(null); setError("");
     try {
       const response = await cinemaApi<Result>(`admin/movies/${encodeURIComponent(movieId)}/auto-schedule`, { method: "POST", body: JSON.stringify({ daily_showings: daily }) }, csrf);
-      setResult(response);
-      if (response.auto_schedule.unfilled_count > 0) toast.warning(response.message);
-      else notify(response.message);
-      await onComplete();
+      setResult(response); notify(response.message, response.auto_schedule.unfilled_count > 0); await onComplete();
     } catch (cause) { setError((cause as CinemaError).message); }
     finally { lock.current = false; setBusy(false); }
   }

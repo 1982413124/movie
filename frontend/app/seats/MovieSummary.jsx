@@ -3,7 +3,7 @@ import { movieDetail } from "@/lib/seatSelection.mjs";
 
 export default function MovieSummary({ selectedScreening, availableSeats, movie = movieDetail }) {
   return (
-    <div className="grid grid-cols-[92px_minmax(0,1fr)] gap-5 border-b border-[var(--border-subtle)] p-4 sm:p-6 md:grid-cols-[92px_minmax(0,1fr)]">
+    <div className="seat-summary grid grid-cols-[92px_minmax(0,1fr)] gap-5 border-b border-[var(--border-subtle)] p-4 sm:p-6 md:grid-cols-[92px_minmax(0,1fr)]">
       <div className="relative aspect-[3/4] overflow-hidden border border-[var(--border-subtle)] bg-[var(--surface-muted)] md:row-span-2">
         {movie.poster_image && <Image
           src={movie.poster_image}
@@ -32,7 +32,7 @@ export default function MovieSummary({ selectedScreening, availableSeats, movie 
 
       </div>
 
-      <div className="col-span-2 grid grid-cols-3 gap-3 md:col-span-1">
+      <div className="seat-facts col-span-2 grid grid-cols-3 gap-3 md:col-span-1">
         <SummaryItem label="上映時間" value={`${selectedScreening.dateLabel} ${selectedScreening.label}`} mono />
         <SummaryItem label="スクリーン" value={`${selectedScreening.screenName}（${selectedScreening.capacity}席）`} />
         <div className="border-t border-[var(--border-subtle)] pt-3">
