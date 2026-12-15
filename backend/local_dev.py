@@ -11,8 +11,9 @@ import urllib.request
 from pathlib import Path
 
 import psycopg
+from werkzeug.security import check_password_hash, generate_password_hash
 
-from database.db import LOCAL_PORT, local_home
+from database.db import LOCAL_PORT, local_connection, local_home
 from local_postgres import ROOT, backup, check_port, exclusive, initialize, prepare, restore, running
 
 API = "http://127.0.0.1:5000"
@@ -20,6 +21,23 @@ WEB = "http://127.0.0.1:3000"
 BACKEND = ROOT / "backend"
 FRONTEND = ROOT / "frontend"
 NEXT = "node_modules/next/dist/bin/next"
+
+# Public test credentials for the loopback-only launcher.
+DEV_ACCOUNTS = (
+    ("team-admin@halcinema.example", "開発用管理者", "ADMIN", "CinemaAdmin123"),
+    ("team-user@halcinema.example", "開発用会員", "USER", "CinemaUser123"),
+)
+
+
+def prepare_dev_accounts(db):
+    for email, name, role, password in DEV_ACCOUNTS:
+        existing = db.execute("SELECT role, password FROM users WHERE email = %s", (email,)).fetchone()
+        if existing:
+            if existing[0] != role or not check_password_hash(existing[1], password):
+                print(f"Skipped dev login {email}: existing role or password differs. Account unchanged.")
+            continue
+        db.execute("""INSERT INTO users (name, email, password, role) VALUES (%s, %s, %s, %s)
+                      ON CONFLICT (email) DO NOTHING""", (name, email, generate_password_hash(password), role))
 
 
 def user_tmdb_token():
@@ -148,6 +166,8 @@ def main(args):
             initialize(home)
         with running(home):
             prepare(fresh)
+            with local_connection() as db:
+                prepare_dev_accounts(db)
             if not interrupted:
                 serve(lambda: interrupted, token)
 
